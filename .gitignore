@@ -1,0 +1,8 @@
+# Course handouts and the original archive (kept locally)
+/Machine_Learning_*
+/DATABASE/*.zip
+
+__pycache__/
+.venv/
+.ipynb_checkpoints/
+.claude/
