@@ -11,7 +11,7 @@ Can a bank predict which clients will subscribe to a term deposit *before* calli
 | **Task** | Binary classification: did the client subscribe (`yes` / `no`)? |
 | **Main algorithm** | Artificial neural network: multilayer perceptron (MLP) |
 | **Metrics** | ROC-AUC and ALIFT (area under the cumulative lift curve) |
-| **Status** | Paper, dataset and objectives selected. Modeling has not started. |
+| **Status** | Exploratory analysis ([notebook](eda.ipynb)) and data cleaning ([notebook](data_cleaning.ipynb)) done. Baseline models are next. |
 
 ## Why this paper
 
@@ -47,12 +47,45 @@ Each row is one phone contact, ordered by date from May 2008 to November 2010.
 | Economic context | `emp.var.rate`, `cons.price.idx`, `cons.conf.idx`, `euribor3m`, `nr.employed` |
 | **Target** | `y` |
 
-What to watch for:
+## Exploratory data analysis
 
-- **Imbalanced target.** Only 4,640 contacts (11.3%) ended in a subscription, so accuracy would be misleading.
-- **Data leakage.** `duration` is known only after the call ends, so it will be excluded.
-- **Hidden missing values.** They are coded as `unknown`, and 10,700 rows have at least one.
-- **Change over time.** The subscription rate is 6.4% in the first 80% of rows and 30.8% in the last 20%, so how the data is split will strongly affect results.
+Full analysis, with charts: [eda.ipynb](eda.ipynb).
+
+### Key findings
+
+- **The subscription rate rises sharply over time.** It climbs from 3% in the oldest tenth of contacts to 46% in the newest, while the 3-month Euribor rate falls from about 5% to under 1% (the 2008 financial crisis). The first 80% of rows convert at 6.4% and the last 20% at 30.8%. This is why the paper's rolling-window scores are much lower than its validation scores.
+- **The target is imbalanced.** Only 4,640 contacts (11.3%) ended in a subscription, so a model that always predicts `no` would score 88.7% accuracy.
+- **`duration` leaks the outcome.** It is the feature most correlated with the target (r = 0.41), but call length is known only after the call ends.
+- **`pdays = 999` is a code, not a number.** It means "never contacted before" (96% of rows). Clients contacted before subscribe at 64%, against 9% for the rest.
+- **Missing values are hidden as `unknown`.** 10,700 rows have at least one. For `default` (21% `unknown`, only 3 `yes`), the `unknown` group converts at 5% against 13% for `no`, so it carries information.
+- **The economic indicators are redundant.** `euribor3m`, `nr.employed` and `emp.var.rate` correlate at 0.91 to 0.97 with each other. They are also the numeric features most correlated with the target (around -0.3).
+
+### Strongest signals
+
+| Feature | Subscription rate |
+|---|---|
+| Previous campaign outcome (`poutcome`) | 65% after a success, 9% for clients never contacted |
+| Contact type (`contact`) | 15% on mobile, 5% on landline |
+| Age | U-shaped: 21% for ages 17–25, 8% for 41–50, 45% for 61+ |
+| Job | 31% for students and 25% for retirees, 7% for blue-collar workers |
+| Calls in this campaign (`campaign`) | 13% on the first call, 5% after seven or more |
+| Month | 6% in May (the busiest month), 44% to 51% in March, September, October and December |
+
+`housing`, `loan` and `day_of_week` barely change the rate (10% to 12% in every category), so they are candidates for removal.
+
+### Preprocessing decisions
+
+| Finding | Decision |
+|---|---|
+| Imbalanced target | Stratified splits; evaluate with ROC-AUC and ALIFT; consider class weights |
+| `duration` leaks the outcome | Drop it |
+| `pdays = 999` | Replace with a yes/no flag `was_contacted_before` |
+| `unknown` values | Keep `unknown` as its own category |
+| 12 duplicate rows | Drop them |
+| `campaign` is heavily right-skewed (median 2, max 56) | Log-transform or cap at the 99th percentile (14) |
+| Redundant economic indicators | Keep one or two, or combine them with PCA |
+| Change over time | Report both a random stratified split and a time-ordered split |
+| Mixed feature types | One-hot encode categorical features; scale numeric features for the MLP and SVM |
 
 ### How it differs from the paper's data
 
@@ -64,6 +97,33 @@ What to watch for:
 | Features used | 22, selected from 150 | 20 available |
 
 Only about 8 of the paper's 22 features have a close match here. The bank profiling features, whose addition raised the paper's AUC from 0.810 to 0.927, were not released for privacy reasons. The paper's test period is also missing. **Its exact scores are therefore a reference point rather than a target this project can expect to match.**
+
+## Data cleaning
+
+The cleaning code is in [preprocess.py](preprocess.py), and [data_cleaning.ipynb](data_cleaning.ipynb) checks each step.
+It turns the raw 41,188 rows × 20 features into **41,176 rows × 19 features**, with no missing values and the rows still in date order.
+
+| Step | Change | Reason |
+|---|---|---|
+| 1 | Drop the 12 exact duplicate rows | Copies add no information. Done before step 2: without `duration`, 1,772 more rows look identical, but those are separate calls and stay |
+| 2 | Drop `duration` | Known only after the call ends, so it leaks the outcome |
+| 3 | Replace `pdays` with `was_contacted_before` (0/1) | `pdays = 999` is a code for "not contacted before", not a number of days |
+| 4 | Replace `default` with `default_unknown` (0/1) | Only 3 clients answered `yes`; the information is whether the client declined to answer |
+| 5 | Replace `campaign` with `campaign_log` = log(1 + campaign) | Heavily right-skewed (median 2, max 56); skewness falls from 4.76 to 1.35 |
+| 6 | Convert `y` to 1 (`yes`) / 0 (`no`) | Models need a numeric target |
+
+`unknown` in the other categorical columns stays as its own category. These steps work row by row and learn nothing from the data, so they are safe to run before splitting.
+
+**Encoding and scaling** happen after the split. `make_preprocessor()` one-hot encodes the 9 categorical features and standardizes the 8 numeric ones, giving 60 model inputs. It learns category lists, means and standard deviations, so it is fitted on the training set only, inside a scikit-learn `Pipeline`.
+
+**Left for modeling**, because they depend on the model or need testing: which economic indicators to keep (or PCA), removing weak features, age bins for logistic regression, class weights, and the random stratified and time-ordered splits.
+
+```python
+from preprocess import FEATURES, TARGET, load_clean, make_preprocessor
+
+df = load_clean()                        # cleaned data, in date order
+X, y = df[FEATURES], df[TARGET]
+```
 
 ## Objectives
 
@@ -77,13 +137,16 @@ The dataset is included, so no separate download is needed.
 
 ```bash
 pip install -r requirements.txt
-python load_data.py
+python load_data.py     # raw data summary
+python preprocess.py    # cleaned data summary
 ```
+
+To rerun the analysis, open [eda.ipynb](eda.ipynb) and [data_cleaning.ipynb](data_cleaning.ipynb) in Jupyter.
 
 ## Schedule
 
 - [x] **Dec 7–9:** Select paper, dataset and algorithm; create repository
-- [ ] **Dec 10–12:** Data exploration, preprocessing and baseline
+- [ ] **Dec 10–12:** Data exploration ✓, data cleaning ✓, baseline
 - [ ] **Dec 13–15:** Independent contribution and tuning
 - [ ] **Dec 16–17:** Evaluation and comparison
 - [ ] **Dec 18:** Final report and slides
