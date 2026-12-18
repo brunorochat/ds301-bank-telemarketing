@@ -251,6 +251,7 @@ def plot_nn_plus_choices(counts: dict) -> plt.Figure:
         for i, v in enumerate(values.values):
             ax.text(v + 0.2, i, str(v), va="center", fontsize=9, color=INK)
         ax.set_xlim(0, values.sum())
+        ax.xaxis.set_major_locator(MaxNLocator(nbins=5, integer=True))
         ax.set_xlabel("Runs")
         ax.set_title(titles.get(key, key))
         ax.grid(axis="y", visible=False)

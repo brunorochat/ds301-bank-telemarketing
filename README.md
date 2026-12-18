@@ -11,7 +11,7 @@ Can a bank predict which clients will subscribe to a term deposit *before* calli
 | **Task** | Binary classification: did the client subscribe (`yes` / `no`)? |
 | **Main algorithm** | Artificial neural network: multilayer perceptron (MLP) |
 | **Metrics** | ROC-AUC and ALIFT (area under the cumulative lift curve) |
-| **Status** | Data pipeline (load, clean, analyze, visualize) and tests done. Baseline models are next. |
+| **Status** | Pipeline, paper reproduction, NN+ contribution, tests and end-to-end notebook done. [Results below](#results). |
 
 ## Why this paper
 
@@ -128,6 +128,100 @@ df = clean(load_raw())                   # cleaned data, in date order
 X, y = df[FEATURES], df[TARGET]
 ```
 
+## Results
+
+All numbers come from `python main.py`, saved in [outputs/](outputs/) and walked through in [notebooks/final_project.ipynb](notebooks/final_project.ipynb).
+
+### How the paper's method was reproduced
+
+| | Paper (R, rminer) | This project (scikit-learn) |
+|---|---|---|
+| **LR** | Logistic regression | `LogisticRegression` |
+| **DT** | CART, rpart defaults | `DecisionTreeClassifier`, min split 20, min leaf 7; pruning strength (`ccp_alpha`) tuned |
+| **SVM** | Gaussian kernel, C = 3, γ ∈ 2^{−15, −11.4, −7.8, −4.2, −0.6, 3} | `SVC`, RBF kernel, C = 3, same γ grid |
+| **NN** | 1 hidden layer of H logistic nodes, BFGS, 100 epochs, average of 7 networks, H ∈ {0, 2, 6, 8, 10, 12} | `NNEnsemble`: 7 `MLPClassifier`s, logistic, lbfgs, 100 iterations, averaged; same H grid |
+| **Tuning** | Internal 2/3–1/3 holdout, best AUC | Same |
+| **Modeling phase** | 20 random 2/3 train / 1/3 validation runs | Same, on the 39,118 contacts from 2008–2009 |
+| **Rolling window** | Last year, window W = 20,000, retrain every K = 10 contacts | Same, on the 2,058 contacts from 2010 (206 retrainings per model) |
+| **Metrics** | AUC, ALIFT, Mann-Whitney test | Same |
+
+**Deviations:**
+
+- **Features:** the public data has 19 cleaned features instead of the paper's 22, which were selected from 150.
+- **DT pruning:** rpart's `cp` has no scikit-learn equivalent, so `ccp_alpha` is tuned instead.
+- **SVM scores:** the SVM's raw decision values are used instead of Platt-scaled probabilities. The order is the same, so AUC and ALIFT are identical.
+- **Splits:** all splits are stratified.
+- **Contact year:** it is rebuilt from month order (`contact_year()`).
+
+### Modeling phase: 20 runs on 2008–2009 ([chart](outputs/09_holdout_results.png))
+
+| Model | AUC | ALIFT | Paper AUC | Paper ALIFT | Chosen hyperparameter |
+|---|---|---|---|---|---|
+| LR | 0.751 ± 0.005 | 0.728 | 0.900 | 0.849 | |
+| DT | 0.739 ± 0.009 | 0.717 | 0.833 | 0.756 | `ccp_alpha` = 0.0001 |
+| SVM | 0.651 ± 0.028 | 0.637 | 0.891 | 0.844 | γ = 2^−0.6 (14 of 20 runs) |
+| **NN** | **0.754 ± 0.006** | **0.731** | **0.929** | **0.878** | H = 2 (15 of 20 runs) |
+| NN+ | 0.751 ± 0.005 | 0.728 | | | all features, one layer of 6 nodes, α = 10 |
+
+![Modeling phase](outputs/09_holdout_results.png)
+
+### Rolling window: test year 2010 ([chart](outputs/10_rolling_curves.png))
+
+| Model | AUC | ALIFT | Paper AUC | Paper ALIFT | Subscribers reached by calling the top 50% |
+|---|---|---|---|---|---|
+| LR | 0.704 | 0.598 | 0.715 | 0.626 | 64% |
+| DT | 0.666 | 0.579 | 0.757 | 0.651 | 61% |
+| SVM | 0.602 | 0.549 | 0.767 | 0.656 | 57% |
+| **NN** | **0.723** | **0.607** | **0.794** | **0.672** | **66%** (paper: 79%) |
+| NN+ | 0.717 | 0.604 | | | 66% |
+
+![Rolling window](outputs/10_rolling_curves.png)
+
+### What was reproduced
+
+- **NN is the best model in both phases,** as in the paper. LR is close behind and statistically tied in the modeling phase (Mann-Whitney p = 0.064).
+- **Scores fall on the most recent year:** NN goes from 0.754 to 0.723. The subscription rate rose from 11% to 52% in 2010, so the models are tested on a very different period.
+- **The models still beat random calling.** With NN, calling half the 2010 contacts reaches two thirds of the subscribers.
+
+### What was not reproduced
+
+- **Absolute scores** are about 0.15 AUC lower in validation, and 0.07 lower on the test year. The bank-internal client features behind the paper's best model are not public.
+- **SVM** was second best in the paper but is the weakest model here. Its γ tuning is unstable: 6 of 20 runs chose a very small γ and scored only 0.58–0.63.
+
+### Contribution: NN+ ([chart](outputs/11_nn_plus_choices.png))
+
+NN+ keeps the paper's 7-network ensemble and extends its tuning in three directions: 18 candidates in total, chosen by the same internal holdout.
+
+| Extension | Options searched |
+|---|---|
+| Feature selection | all features; without the redundant `emp.var.rate` and `nr.employed`; also without the weak `housing`, `loan`, `day_of_week` |
+| Architecture | one layer of 6 or 24 nodes; two layers of 12 and 6 |
+| Regularization | L2 weight decay α = 0.0001 or 10 |
+
+| NN+ minus NN | AUC | ALIFT | Test |
+|---|---|---|---|
+| Modeling phase (same 20 splits) | −0.0036; better in 2 of 20 runs | −0.0033 | Wilcoxon signed-rank p = 0.0002 |
+| 2010 rolling window | −0.0058, 95% CI [−0.018, +0.007] | −0.0028, 95% CI [−0.009, +0.003] | paired bootstrap, 2,000 resamples |
+
+**This is a negative result.**
+
+- NN+ is slightly but consistently worse in validation, and not detectably different on 2010.
+- Tuning mostly kept all features and the small single layer.
+- NN itself preferred just 2 hidden nodes.
+- So model capacity is not the bottleneck: the missing information is.
+
+### Limitations
+
+- **Data:**
+  - The public dataset lacks the paper's bank-internal features.
+  - The test year is small (2,058 contacts) and unlike the training data.
+  - The contact year is inferred from month order.
+- **Libraries:** scikit-learn's lbfgs, `ccp_alpha` and `SVC` are close to, but not identical with, rminer's BFGS, rpart and kernlab.
+- **Compute:**
+  - The full run takes about 100 minutes on 10 CPU cores, mostly for the 206 SVM retrainings.
+  - The first attempt at full load crashed the computer. `main.py` therefore saves the modeling phase as soon as it ends, resumes with `--resume`, and limits cores with `--jobs`.
+  - scikit-learn is CPU-only. A GPU SVM (RAPIDS cuML or ThunderSVM) is future work, along with tuning C, gradient boosting and drift-aware retraining.
+
 ## Objectives
 
 1. **Reproduce** the paper's four-model comparison in Python, using separate training, validation and test sets.
@@ -150,7 +244,7 @@ X, y = df[FEATURES], df[TARGET]
 │   ├── test_clean.py
 │   ├── test_model.py
 │   └── test_evaluate.py
-├── outputs/               # Generated charts (PNG)
+├── outputs/               # Generated charts (PNG) and result tables (CSV)
 ├── notebooks/             # final_project.ipynb runs everything end to end; EDA and cleaning walkthroughs
 ├── PAPER/                 # The original paper
 └── main.py                # Wires load -> clean -> analyze -> model -> visualize
@@ -167,6 +261,9 @@ X, y = df[FEATURES], df[TARGET]
 | Does call duration give away the outcome? | `duration_leakage` | `plot_duration_leakage` | [07](outputs/07_duration_leakage.png) |
 | Does the rate change over time? | `drift_over_time` | `plot_drift_over_time` | [08](outputs/08_drift_over_time.png) |
 | What did cleaning change? | `cleaning_summary` | (printed) | |
+| How do the models compare over 20 runs? | `evaluate.holdout_runs` | `plot_holdout_results` | [09](outputs/09_holdout_results.png) |
+| How do they do on 2010? | `evaluate.rolling_window` | `plot_rolling_curves` | [10](outputs/10_rolling_curves.png) |
+| What did NN+ tuning choose? | `evaluate.choice_counts` | `plot_nn_plus_choices` | [11](outputs/11_nn_plus_choices.png) |
 
 The exploratory questions run on the raw data, because their job is to find the problems that `clean()` fixes.
 
@@ -176,7 +273,9 @@ The dataset is included, so no separate download is needed.
 
 ```bash
 pip install -r requirements.txt
-python main.py                  # full run: EDA + paper reproduction + NN+ (about 30 minutes on 12 cores)
+python main.py                  # full run: EDA + paper reproduction + NN+ (about 100 minutes on 10 cores)
+python main.py --jobs 6         # use fewer cores (heavy CPU and memory load)
+python main.py --resume         # after an interruption: reuse outputs/holdout_runs.csv, run only the rolling window
 python main.py --skip-models    # EDA only, a few seconds
 python -m pytest                # 41 tests for loading, cleaning, models and evaluation
 ```
@@ -191,9 +290,9 @@ jupyter notebook notebooks/final_project.ipynb
 ## Schedule
 
 - [x] **Dec 7–9:** Select paper, dataset and algorithm; create repository
-- [ ] **Dec 10–12:** Data exploration ✓, data cleaning ✓, baseline
-- [ ] **Dec 13–15:** Independent contribution and tuning
-- [ ] **Dec 16–17:** Evaluation and comparison
+- [x] **Dec 10–12:** Data exploration, data cleaning, baseline
+- [x] **Dec 13–15:** Independent contribution and tuning
+- [x] **Dec 16–17:** Evaluation and comparison
 - [ ] **Dec 18:** Final report and slides
 - [ ] **Dec 19:** Presentation
 
@@ -203,4 +302,12 @@ Moro, S., Cortez, P., & Rita, P. (2014). A data-driven approach to predict the s
 
 Moro, S., Rita, P., & Cortez, P. (2014). *Bank Marketing* [Dataset]. UCI Machine Learning Repository. https://doi.org/10.24432/C5K306
 
-The paper ([ISCTE-IUL repository](https://repositorio.iscte-iul.pt) post-print) and the dataset are shared under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Claude Code (Anthropic) assisted with setting up this repository and its documentation.
+The paper ([ISCTE-IUL repository](https://repositorio.iscte-iul.pt) post-print) and the dataset are shared under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). 
+
+**AI assistance.** Claude Code (Anthropic) assisted throughout this project:
+
+- setting up the repository and the pipeline structure;
+- writing the analysis, modeling and evaluation code and its tests;
+- drafting the notebooks, this README and the report.
+
+All results come from running the code in this repository. The design choices, deviations and interpretations were reviewed by the author.
