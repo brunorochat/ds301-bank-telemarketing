@@ -7,11 +7,11 @@ Can a bank predict which clients will subscribe to a term deposit *before* calli
 | | |
 |---|---|
 | **Paper** | Moro, Cortez & Rita (2014), [*A Data-Driven Approach to Predict the Success of Bank Telemarketing*](https://doi.org/10.1016/j.dss.2014.03.001) ([PDF](PAPER/dss_v3.pdf)) |
-| **Dataset** | [UCI Bank Marketing](https://archive.ics.uci.edu/dataset/222/bank+marketing): 41,188 phone contacts, 20 features ([CSV](DATABASE/bank-additional-full.csv)) |
+| **Dataset** | [UCI Bank Marketing](https://archive.ics.uci.edu/dataset/222/bank+marketing): 41,188 phone contacts, 20 features ([CSV](data/bank-additional-full.csv)) |
 | **Task** | Binary classification: did the client subscribe (`yes` / `no`)? |
 | **Main algorithm** | Artificial neural network: multilayer perceptron (MLP) |
 | **Metrics** | ROC-AUC and ALIFT (area under the cumulative lift curve) |
-| **Status** | Exploratory analysis ([notebook](eda.ipynb)) and data cleaning ([notebook](data_cleaning.ipynb)) done. Baseline models are next. |
+| **Status** | Data pipeline (load, clean, analyze, visualize) and tests done. Baseline models are next. |
 
 ## Why this paper
 
@@ -49,7 +49,7 @@ Each row is one phone contact, ordered by date from May 2008 to November 2010.
 
 ## Exploratory data analysis
 
-Full analysis, with charts: [eda.ipynb](eda.ipynb).
+Each question below has one function in [pipeline/analyze.py](pipeline/analyze.py) and one chart in [pipeline/visualize.py](pipeline/visualize.py). `python main.py` saves the charts to [outputs/](outputs/); [notebooks/eda.ipynb](notebooks/eda.ipynb) walks through them with commentary.
 
 ### Key findings
 
@@ -59,6 +59,8 @@ Full analysis, with charts: [eda.ipynb](eda.ipynb).
 - **`pdays = 999` is a code, not a number.** It means "never contacted before" (96% of rows). Clients contacted before subscribe at 64%, against 9% for the rest.
 - **Missing values are hidden as `unknown`.** 10,700 rows have at least one. For `default` (21% `unknown`, only 3 `yes`), the `unknown` group converts at 5% against 13% for `no`, so it carries information.
 - **The economic indicators are redundant.** `euribor3m`, `nr.employed` and `emp.var.rate` correlate at 0.91 to 0.97 with each other. They are also the numeric features most correlated with the target (around -0.3).
+
+![Subscription rate and Euribor rate over time](outputs/08_drift_over_time.png)
 
 ### Strongest signals
 
@@ -100,7 +102,7 @@ Only about 8 of the paper's 22 features have a close match here. The bank profil
 
 ## Data cleaning
 
-The cleaning code is in [preprocess.py](preprocess.py), and [data_cleaning.ipynb](data_cleaning.ipynb) checks each step.
+The cleaning code is `clean()` in [pipeline/clean.py](pipeline/clean.py). [tests/test_clean.py](tests/test_clean.py) tests each rule, and [notebooks/data_cleaning.ipynb](notebooks/data_cleaning.ipynb) shows it on the real data.
 It turns the raw 41,188 rows × 20 features into **41,176 rows × 19 features**, with no missing values and the rows still in date order.
 
 | Step | Change | Reason |
@@ -119,9 +121,10 @@ It turns the raw 41,188 rows × 20 features into **41,176 rows × 19 features**,
 **Left for modeling**, because they depend on the model or need testing: which economic indicators to keep (or PCA), removing weak features, age bins for logistic regression, class weights, and the random stratified and time-ordered splits.
 
 ```python
-from preprocess import FEATURES, TARGET, load_clean, make_preprocessor
+from pipeline.clean import FEATURES, TARGET, clean, make_preprocessor
+from pipeline.load import load_raw
 
-df = load_clean()                        # cleaned data, in date order
+df = clean(load_raw())                   # cleaned data, in date order
 X, y = df[FEATURES], df[TARGET]
 ```
 
@@ -131,17 +134,59 @@ X, y = df[FEATURES], df[TARGET]
 2. **Extend** it through MLP architecture optimization, alternative feature selection and hyperparameter tuning.
 3. **Compare** the extended MLP with the reproduced baseline under the same conditions, reporting what did and did not help.
 
-## Load the data
+## Project structure
+
+```
+├── data/                  # Raw input data (UCI Bank Marketing CSV and its description)
+├── pipeline/
+│   ├── load.py            # load_raw()
+│   ├── clean.py           # clean(), make_preprocessor(), contact_year()
+│   ├── analyze.py         # one function per analytical question
+│   ├── model.py           # the paper's four models (LR, DT, SVM, NN) and NN+, with their tuning
+│   ├── evaluate.py        # AUC, ALIFT, holdout runs, rolling window, model comparisons
+│   └── visualize.py       # one chart function per analytical question and per experiment
+├── tests/
+│   ├── test_load.py
+│   ├── test_clean.py
+│   ├── test_model.py
+│   └── test_evaluate.py
+├── outputs/               # Generated charts (PNG)
+├── notebooks/             # final_project.ipynb runs everything end to end; EDA and cleaning walkthroughs
+├── PAPER/                 # The original paper
+└── main.py                # Wires load -> clean -> analyze -> model -> visualize
+```
+
+| Analytical question | `analyze.py` | `visualize.py` | Chart |
+|---|---|---|---|
+| How clean is the data? | `data_quality` | (printed) | |
+| How imbalanced is the target? | `target_balance` | `plot_target_balance` | [01](outputs/01_target_balance.png) |
+| How are the numeric features distributed? | `numeric_distributions` | `plot_numeric_distributions` | [02](outputs/02_numeric_distributions.png) |
+| How does the rate vary by category? | `rate_by_category` | `plot_rate_by_category` | [03](outputs/03_rate_by_client_profile.png), [04](outputs/04_rate_by_campaign.png) |
+| How does the rate vary with age, calls and previous contact? | `rate_by_numeric` | `plot_rate_by_numeric` | [05](outputs/05_rate_by_numeric.png) |
+| Which features predict the target or repeat each other? | `correlations` | `plot_correlations` | [06](outputs/06_correlations.png) |
+| Does call duration give away the outcome? | `duration_leakage` | `plot_duration_leakage` | [07](outputs/07_duration_leakage.png) |
+| Does the rate change over time? | `drift_over_time` | `plot_drift_over_time` | [08](outputs/08_drift_over_time.png) |
+| What did cleaning change? | `cleaning_summary` | (printed) | |
+
+The exploratory questions run on the raw data, because their job is to find the problems that `clean()` fixes.
+
+## Run it
 
 The dataset is included, so no separate download is needed.
 
 ```bash
 pip install -r requirements.txt
-python load_data.py     # raw data summary
-python preprocess.py    # cleaned data summary
+python main.py                  # full run: EDA + paper reproduction + NN+ (about 30 minutes on 12 cores)
+python main.py --skip-models    # EDA only, a few seconds
+python -m pytest                # 41 tests for loading, cleaning, models and evaluation
 ```
 
-To rerun the analysis, open [eda.ipynb](eda.ipynb) and [data_cleaning.ipynb](data_cleaning.ipynb) in Jupyter.
+[notebooks/final_project.ipynb](notebooks/final_project.ipynb) runs the same steps with commentary, from data cleaning to the model comparison.
+By default it loads the results `main.py` saved in `outputs/`; set `RUN_EXPERIMENTS = True` at the top to recompute them.
+
+```bash
+jupyter notebook notebooks/final_project.ipynb
+```
 
 ## Schedule
 
