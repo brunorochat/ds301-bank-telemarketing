@@ -258,3 +258,56 @@ def plot_nn_plus_choices(counts: dict) -> plt.Figure:
     _suptitle(fig, "NN+ tuning: what the internal holdout chose in each run")
     fig.tight_layout()
     return fig
+
+
+# Moro, Cortez & Rita (2014): Table 3 (modeling phase) and Table 5 (rolling window), AUC.
+PAPER_AUC = pd.DataFrame({"validation": [0.900, 0.833, 0.891, 0.929],
+                          "rolling": [0.715, 0.757, 0.767, 0.794]},
+                         index=["LR", "DT", "SVM", "NN"])
+PAPER_GRAY = "#7a7a7a"
+
+
+def plot_vs_paper(holdout_summary: pd.DataFrame, rolling_summary: pd.DataFrame,
+                  paper: pd.DataFrame = PAPER_AUC) -> plt.Figure:
+    """AUC of each model, this project against the paper, in both phases (dumbbell chart)."""
+    panels = [("validation", holdout_summary["auc_mean"], "Modeling phase: 20 validation runs"),
+              ("rolling", rolling_summary["auc"], "Rolling window: most recent year")]
+    models = list(holdout_summary.index)
+    fig, axes = plt.subplots(1, 2, figsize=(13, 4.4), sharey=True)
+    for ax, (phase, ours, title) in zip(axes, panels):
+        ax.text(1.06, -0.75, "gap", ha="right", va="bottom", fontsize=9, color=GRAY, fontweight="bold")
+        for i, name in enumerate(models):
+            mine = ours[name]
+            # Value labels go on the outer side of each dot, so the pair never collides.
+            mine_left = name not in paper.index or mine <= paper.loc[name, phase]
+            if name in paper.index:
+                theirs = paper.loc[name, phase]
+                ax.plot([mine, theirs], [i, i], color="#d0d0d0", lw=2, zorder=1, solid_capstyle="round")
+                ax.scatter(theirs, i, s=90, facecolor="white", edgecolor=PAPER_GRAY, lw=2, zorder=3)
+                ax.text(theirs + (0.008 if mine_left else -0.008), i, f"{theirs:.3f}", va="center",
+                        ha="left" if mine_left else "right", fontsize=9, color=GRAY)
+                ax.text(1.06, i, f"{mine - theirs:+.3f}", ha="right", va="center", fontsize=9, color=INK)
+            else:
+                ax.text(1.06, i, "ours only", ha="right", va="center", fontsize=8.5, color=GRAY)
+            ax.scatter(mine, i, s=90, color=MODEL_COLORS["NN"], edgecolor="white", lw=1.5, zorder=4)
+            ax.text(mine + (-0.008 if mine_left else 0.008), i, f"{mine:.3f}", va="center",
+                    ha="right" if mine_left else "left", fontsize=9, color=INK)
+        ax.set_xlim(0.5, 1.06)
+        ax.set_xticks(np.arange(0.5, 1.01, 0.1))
+        ax.set_ylim(len(models) - 0.4, -0.9)
+        ax.set_yticks(range(len(models)), models)
+        ax.set_xlabel("ROC-AUC (0.5 = random ranking, 1 = perfect)")
+        ax.set_title(title)
+        ax.grid(axis="y", visible=False)
+    for label in axes[0].get_yticklabels():
+        if label.get_text() == "NN":
+            label.set_fontweight("bold")
+            label.set_color(INK)
+    handles = [plt.Line2D([], [], ls="", marker="o", ms=9, mfc="white", mec=PAPER_GRAY, mew=2,
+                          label="Paper (Moro et al., 2014)"),
+               plt.Line2D([], [], ls="", marker="o", ms=9, color=MODEL_COLORS["NN"],
+                          label="This project")]
+    fig.legend(handles=handles, loc="upper right", ncol=2, frameon=False, fontsize=10)
+    _suptitle(fig, "This project vs the paper: same models and method, AUC on the public data")
+    fig.tight_layout(rect=(0, 0, 1, 0.96))
+    return fig

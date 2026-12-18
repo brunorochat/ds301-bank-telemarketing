@@ -189,6 +189,7 @@ def main() -> None:
     show("10_rolling_curves",
          visualize.plot_rolling_curves(models["predictions"], models["rolling_summary"]))
     show("11_nn_plus_choices", visualize.plot_nn_plus_choices(models["choices"]))
+    show("12_vs_paper", visualize.plot_vs_paper(models["holdout_summary"], models["rolling_summary"]))
     print("  outputs/holdout_runs.csv, holdout_summary.csv, rolling_predictions.csv, rolling_summary.csv,")
     print("  outputs/contribution_holdout.csv, contribution_test.csv")
 

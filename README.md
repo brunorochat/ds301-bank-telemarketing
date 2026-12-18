@@ -132,6 +132,8 @@ X, y = df[FEATURES], df[TARGET]
 
 All numbers come from `python main.py`, saved in [outputs/](outputs/) and walked through in [notebooks/final_project.ipynb](notebooks/final_project.ipynb).
 
+![This project vs the paper](outputs/12_vs_paper.png)
+
 ### How the paper's method was reproduced
 
 | | Paper (R, rminer) | This project (scikit-learn) |
@@ -264,6 +266,7 @@ NN+ keeps the paper's 7-network ensemble and extends its tuning in three directi
 | How do the models compare over 20 runs? | `evaluate.holdout_runs` | `plot_holdout_results` | [09](outputs/09_holdout_results.png) |
 | How do they do on 2010? | `evaluate.rolling_window` | `plot_rolling_curves` | [10](outputs/10_rolling_curves.png) |
 | What did NN+ tuning choose? | `evaluate.choice_counts` | `plot_nn_plus_choices` | [11](outputs/11_nn_plus_choices.png) |
+| How do the results compare with the paper? | `summarize_holdout`, `summarize_rolling` | `plot_vs_paper` | [12](outputs/12_vs_paper.png) |
 
 The exploratory questions run on the raw data, because their job is to find the problems that `clean()` fixes.
 
