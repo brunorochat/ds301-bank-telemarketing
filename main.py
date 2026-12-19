@@ -1,6 +1,6 @@
 """Run the pipeline: load -> clean -> analyze -> model -> visualize.
 
-    python main.py                       # everything (modeling takes about 20 minutes on 12 cores)
+    python main.py                       # everything (modeling takes about 100 minutes on 10 cores)
     python main.py --skip-models         # exploratory analysis only, a few seconds
     python main.py --runs 3 --step 200   # quick check of the modeling stage
     python main.py --jobs 8              # use 8 cores instead of all
