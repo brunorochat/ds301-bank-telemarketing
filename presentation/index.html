@@ -592,6 +592,34 @@ class AsciiField {
 
 /* ================= 1 · TITLE ================= */
 let cover;
+// synthesized ringback tone (440+480Hz), 5 rings after the first click, no audio asset needed
+let ringCtx = null;
+function playRing(times = 5) {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    ringCtx = ctx;
+    const dur = 1.1, gap = 1.2, cycle = dur + gap;
+    for (let i = 0; i < times; i++) {
+      const t0 = ctx.currentTime + i * cycle;
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0, t0);
+      gain.gain.linearRampToValueAtTime(0.18, t0 + 0.05);
+      gain.gain.setValueAtTime(0.18, t0 + dur - 0.08);
+      gain.gain.linearRampToValueAtTime(0, t0 + dur);
+      gain.connect(ctx.destination);
+      [440, 480].forEach(f => {
+        const osc = ctx.createOscillator();
+        osc.type = 'sine'; osc.frequency.value = f;
+        osc.connect(gain);
+        osc.start(t0); osc.stop(t0 + dur);
+      });
+    }
+    setTimeout(() => { if (ringCtx === ctx) { ctx.close(); ringCtx = null; } }, (times * cycle + 0.3) * 1000);
+  } catch (e) {}
+}
+function stopRing() { if (ringCtx) { ringCtx.close(); ringCtx = null; } }
+let rang = false;
+const ringOnce = () => { if (!rang) { rang = true; playRing(); } };
 slide({
   cls: 's1', bare: true, title: 'Predicting the Success of Bank Telemarketing',
   notes: 'Predicting the success of bank telemarketing: my models against a published study, Moro, Cortez & Rita (2014). Part 1 explores the data; part 2 asks whether my models can beat the paper; part 3 gives the answer.',
@@ -617,7 +645,8 @@ slide({
         </div></div>`));
     cover = new AsciiField(el, {});
   },
-  onEnter() { cover.start(); }, onLeave() { cover.stop(); },
+  onEnter() { cover.start(); rang = false; addEventListener('click', ringOnce, { once: true }); },
+  onLeave() { cover.stop(); removeEventListener('click', ringOnce); stopRing(); },
 });
 
 /* ================= section dividers: each part clearly opens ================= */
