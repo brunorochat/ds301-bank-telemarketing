@@ -1,0 +1,22 @@
+column,group,kind,distinct,unknown_share,meaning
+age,Client,numeric,78,0.0,
+job,Client,categorical,12,0.008,
+marital,Client,categorical,4,0.0019,
+education,Client,categorical,8,0.042,
+default,Client,categorical,3,0.2087,has credit in default?|unpaid debt
+housing,Client,categorical,3,0.024,has a home loan?
+loan,Client,categorical,3,0.024,has a personal loan?
+contact,Last contact,categorical,2,0.0,mobile or landline
+month,Last contact,categorical,10,0.0,
+day_of_week,Last contact,categorical,5,0.0,weekday of the call
+duration,Last contact,numeric,1544,0.0,call length (seconds)|known only after the call
+campaign,Campaign history,numeric,42,0.0,calls to this client|in this campaign
+pdays,Campaign history,numeric,27,0.0,days since a call in|the last campaign
+previous,Campaign history,numeric,8,0.0,calls before|this campaign
+poutcome,Campaign history,categorical,3,0.0,result of the|last campaign
+emp.var.rate,Economy,numeric,10,0.0,change in employment|quarterly
+cons.price.idx,Economy,numeric,26,0.0,"consumer price index|inflation, monthly"
+cons.conf.idx,Economy,numeric,26,0.0,consumer confidence|monthly survey
+euribor3m,Economy,numeric,316,0.0,3-month interest rate|banks lend each other
+nr.employed,Economy,numeric,11,0.0,"number of people|employed, quarterly"
+y,Target,categorical,2,0.0,did the client|subscribe?

@@ -1,0 +1,5 @@
+reference,auc
+"My best model (NN), validation",0.754
+"Paper's NN, all features, validation",0.929
+Paper's NN before bank profiling features,0.81
+Paper's interest-rate features alone,0.781

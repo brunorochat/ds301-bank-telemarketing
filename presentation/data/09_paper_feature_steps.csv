@@ -1,0 +1,9 @@
+step,feature_group,paper_attributes,paper_auc_after_adding,in_public_data,public_equivalent,auc_gain
+1,Interest rate offered,"nat.avg.rate, suited.rate, dif.best.rate.avg",0.781,no,,0.781
+2,Agent gender,ag.sex,0.793,no,,0.012
+3,Agent experience,"ag.generic, ag.created",0.799,no,,0.006
+4,Client-bank relationship,"cli.house.loan, cli.affluent, cli.indiv.credit, cli.salary.account",0.805,partial,"housing, loan",0.006
+5,Phone call context,"call.dir, call.nr.schedules, call.prev.durations",0.809,partial,campaign (calls in this campaign); no call direction,0.004
+6,Date and time,call.month,0.81,yes,month,0.001
+7,Bank profiling indicators,"cli.sec.group, cli.agreggate, cli.profile",0.927,no,,0.117
+8,Social and economic indicators,"emp.var.rate, cons.price.idx, cons.conf.idx, euribor3m, nr.employed",0.929,yes,same five indicators,0.002

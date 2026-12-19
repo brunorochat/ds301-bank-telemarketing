@@ -1,0 +1,8 @@
+source,reach_calling_top_half
+LR (mine),0.6384
+DT (mine),0.6076
+SVM (mine),0.5732
+NN (mine),0.6589
+NN+ (mine),0.6552
+NN (paper),0.79
+Random calling,0.5

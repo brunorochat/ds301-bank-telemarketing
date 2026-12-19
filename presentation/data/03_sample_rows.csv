@@ -1,0 +1,9 @@
+age,job,marital,education,contact,month,calls_this_campaign,previous_outcome,euribor3m,subscribed
+31,blue-collar,married,basic.4y,telephone,may,2,nonexistent,4.857,no
+50,admin.,married,university.degree,telephone,jun,1,nonexistent,4.864,no
+36,blue-collar,divorced,basic.9y,telephone,jun,2,nonexistent,4.961,no
+61,technician,married,university.degree,cellular,apr,2,nonexistent,1.384,no
+34,blue-collar,married,basic.9y,telephone,may,1,nonexistent,1.313,no
+62,retired,married,unknown,cellular,aug,4,nonexistent,0.869,yes
+74,retired,married,unknown,cellular,oct,1,nonexistent,0.742,yes
+31,student,single,unknown,cellular,sep,2,success,0.88,yes

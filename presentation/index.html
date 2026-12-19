@@ -1,0 +1,1735 @@
+<!DOCTYPE html>
+<html lang="en" data-dir="fwd">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Can we beat the paper with public data? · DS301 Final Project</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;900&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet" />
+<!--
+  Predicting the Success of Bank Telemarketing: my models vs Moro, Cortez & Rita (2014).
+  Every number comes from deck-data.js, which build_deck.py generates from presentation/data/*.csv.
+
+  Controls
+    Next      → ↓ PageDown Space Enter (presentation clickers send PageDown / PageUp)
+    Previous  ← ↑ PageUp Backspace
+    Home/End  first / last slide      F  fullscreen      S  speaker notes      B or .  black screen
+  Each slide reveals its key part in steps; "next" walks the steps, then moves to the next slide.
+-->
+<style>
+@property --beam-angle { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
+:root {
+  --bg: #09090b; --fg: #fafafa; --muted: #a1a1aa; --faint: #71717a; --border: #27272a;
+  --card: #0f0f12; --card-2: #18181b; --dot: #1f1f25;
+  --accent: #7c6cff; --accent-2: #22d3ee;
+  --mine: #22d3ee;      /* this project: always solid */
+  --paper: #fbbf24;     /* the paper: always a hollow ring / outline */
+  --plus: #8b7cff;      /* NN+ when it must be told apart from NN */
+  --eda: #4ade80;       /* exploratory data analysis: what the raw data says (slides 2-5) */
+  --ease: cubic-bezier(.22, 1, .36, 1);
+  --sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; background: #030304; overflow: hidden; }
+body { font-family: var(--sans); color: var(--fg); -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+a { color: inherit; text-decoration: none; }
+
+/* ---------- 16:9 stage, scaled to fit any screen ---------- */
+#stage { position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px;
+  transform-origin: center; background: var(--bg); overflow: hidden; }
+.slide { position: absolute; inset: 0; display: none; isolation: isolate; }
+.slide.active { display: block; }
+.dot-bg { position: absolute; inset: 0; z-index: -2; pointer-events: none;
+  background-image: radial-gradient(var(--dot) 1.4px, transparent 1.4px); background-size: 30px 30px;
+  -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 30%, #000 25%, transparent 75%);
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 30%, #000 25%, transparent 75%); }
+.glow { position: absolute; z-index: -1; width: 1100px; height: 600px; left: 50%; top: -120px;
+  transform: translateX(-50%); filter: blur(140px); opacity: .16; pointer-events: none;
+  background: radial-gradient(closest-side, var(--accent), transparent); }
+
+.head { position: absolute; left: 128px; right: 128px; top: 84px; }
+.eyebrow { font-size: 22px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase;
+  color: var(--accent-2); display: flex; align-items: center; gap: 14px; }
+.eyebrow .n { color: var(--faint); font-variant-numeric: tabular-nums; }
+.title { font-size: 76px; font-weight: 600; letter-spacing: -0.045em; line-height: 1.02; margin-top: 16px;
+  max-width: 1450px; view-transition-name: title; }
+.body { position: absolute; left: 128px; right: 128px; top: 290px; bottom: 92px; }
+.foot { position: absolute; left: 128px; right: 128px; bottom: 36px; display: flex; justify-content: space-between;
+  font-size: 18px; color: var(--faint); letter-spacing: .02em; }
+.foot .pg { font-variant-numeric: tabular-nums; }
+
+/* legend: the one visual code of the deck */
+.legend { position: absolute; right: 128px; top: 96px; display: flex; gap: 28px; font-size: 24px; color: var(--muted);
+  view-transition-name: legend; }
+.legend span { display: inline-flex; align-items: center; gap: 12px; }
+.legend i { width: 22px; height: 22px; border-radius: 50%; display: inline-block; }
+.legend .m i { background: var(--mine); }
+.legend .p i { border: 4px solid var(--paper); }
+.legend .m { color: var(--fg); }
+
+/* EDA slides speak in green, machine-learning slides in cyan, the paper in amber */
+.eda { --mine: var(--eda); --accent-2: var(--eda); }
+.eda .grad-text .w { background: linear-gradient(90deg, #bbf7d0, var(--eda)); -webkit-background-clip: text; background-clip: text; }
+/* one accent per part: EDA green · ML cyan · results blue · challenges red · conclusion fuchsia
+   (chart colours stay fixed: cyan = my models, amber = the paper) */
+.sec-res { --accent-2: #60a5fa; }
+.sec-ch  { --accent-2: #f87171; }
+.sec-end { --accent-2: #e879f9; }
+.sec-res .grad-text .w { background: linear-gradient(90deg, #bfdbfe, #60a5fa); -webkit-background-clip: text; background-clip: text; }
+.sec-ch .grad-text .w  { background: linear-gradient(90deg, #fecaca, #f87171); -webkit-background-clip: text; background-clip: text; }
+.sec-end .grad-text .w { background: linear-gradient(90deg, #f5d0fe, #e879f9, #a78bfa); -webkit-background-clip: text; background-clip: text; }
+.sec-end .grad-text:not(:has(.w)) { background-image: linear-gradient(90deg, #f0abfc, #e879f9, #a78bfa, #f0abfc); }
+
+/* crash video */
+.vframe { border-radius: 30px; padding: 4px; background: linear-gradient(160deg, #f87171, #7f1d1d);
+  box-shadow: 0 0 0 1px rgba(248,113,113,.2), 0 40px 120px -20px rgba(248,113,113,.45); }
+.vframe { position: absolute; }
+.vplay { position: absolute; inset: 4px; border-radius: 26px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+  background: rgba(0,0,0,.45); color: #fff; font-size: 22px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; transition: opacity .3s; }
+.vplay svg { padding: 26px; border-radius: 50%; background: rgba(248,113,113,.9); box-shadow: 0 0 0 10px rgba(248,113,113,.2); box-sizing: content-box; }
+.vplay.gone { opacity: 0; pointer-events: none; }
+.kcap { position: absolute; left: 10px; right: 10px; top: 60%; z-index: 2; text-align: center; pointer-events: none;
+  font-weight: 900; font-size: 40px; line-height: 1.08; letter-spacing: -0.01em; text-transform: uppercase; color: #fff;
+  -webkit-text-stroke: 8px #000; paint-order: stroke fill; text-shadow: 0 5px 0 #000, 0 8px 24px rgba(0,0,0,.7); }
+.kcap.pop { animation: kpop .2s cubic-bezier(.3,1.6,.5,1); }
+.kcap .kw { display: inline-block; margin: 0 .1em; transition: transform .1s, color .1s; }
+.kcap .kw.cur { color: #facc15; transform: scale(1.2) rotate(-3deg); }
+.kcap .kw.cur.hot { color: #f87171; }
+.kcap .ke { display: inline-block; -webkit-text-stroke: 0; font-size: 48px; margin-left: .12em; animation: kemo .45s cubic-bezier(.3,1.8,.5,1); filter: drop-shadow(0 4px 6px rgba(0,0,0,.6)); }
+@keyframes kpop { from { transform: scale(.7); opacity: 0; } }
+@keyframes kemo { from { transform: scale(0) rotate(-30deg); } }
+.card.fnode { position: absolute; width: 300px; padding: 26px 28px; }
+.fnode .ic { width: 64px; height: 64px; border-radius: 18px; display: grid; place-items: center; background: color-mix(in srgb, var(--mine) 14%, transparent); border: 1px solid color-mix(in srgb, var(--mine) 35%, transparent); }
+.fnode .ic svg { width: 32px; height: 32px; fill: none; stroke: var(--mine); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.fnode .st { font-size: 18px; font-weight: 700; letter-spacing: .16em; color: var(--faint); margin-top: 22px; }
+.fnode h4 { font-size: 31px; font-weight: 600; letter-spacing: -.02em; margin: 6px 0 8px; }
+.fnode p { font-size: 22px; color: var(--muted); line-height: 1.35; margin: 0; }
+.card.fout { position: absolute; left: 1350px; width: 314px; padding: 22px 28px; }
+.fout .big { font-size: 76px; font-weight: 700; letter-spacing: -.04em; line-height: 1; }
+.flow-model { position: absolute; left: -14px; top: 150px; width: 328px; height: 300px; border: 3px dashed var(--accent); border-radius: 28px; }
+.flow-model span { position: absolute; left: 0; top: -58px; white-space: nowrap; font-size: 24px; font-weight: 600; color: #b9b0ff; }
+.leak-stamp { position: absolute; right: 50px; top: 185px; transform: rotate(-7deg); padding: 10px 28px; border: 6px solid #f87171; border-radius: 16px;
+  color: #f87171; background: rgba(24,6,8,.88); font-size: 66px; font-weight: 900; letter-spacing: .05em; line-height: 1; white-space: nowrap;
+  box-shadow: 0 0 0 6px rgba(248,113,113,.12), 0 30px 80px -10px rgba(248,113,113,.35); }
+.leak-stamp small { display: block; font-size: 20px; font-weight: 700; letter-spacing: .16em; margin-top: 8px; color: #fca5a5; }
+.leak-stamp.vis { animation: stampIn .5s cubic-bezier(.2,1.5,.4,1) both; }
+@keyframes stampIn { from { opacity: 0; transform: rotate(-7deg) scale(2.4); filter: blur(6px); } 60% { opacity: 1; } to { transform: rotate(-7deg) scale(1); } }
+.leakline.vis .tl-draw { animation: tlDraw 1s .35s var(--ease) both; }
+@keyframes tlDraw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.vframe video { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 26px; background: #000; }
+.rec { display: inline-flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 700; letter-spacing: .14em; color: #fca5a5; }
+.rec::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: #ef4444; animation: blink 1.2s steps(2, start) infinite; }
+@keyframes blink { to { visibility: hidden; } }
+.foot { align-items: center; }
+.foot > span:first-child { display: inline-flex; align-items: center; }
+.part { display: inline-flex; align-items: center; gap: 9px; margin-right: 22px; padding: 3px 14px; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent-2) 45%, transparent); color: var(--accent-2);
+  font-weight: 600; font-size: 15px; letter-spacing: .1em; text-transform: uppercase; }
+.part::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.bignum { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -54%); font-size: 900px; font-weight: 700; letter-spacing: -0.06em;
+  line-height: 1; color: transparent; -webkit-text-stroke: 2px color-mix(in srgb, var(--accent-2) 22%, transparent); z-index: -1; pointer-events: none; }
+.agenda { display: inline-flex; align-items: center; gap: 10px; padding: 11px 18px; border-radius: 999px; font-size: 21px; white-space: nowrap;
+  background: rgba(15,15,18,.75); border: 1px solid var(--border); color: #d4d4d8; }
+.agenda b { color: var(--accent-2); font-variant-numeric: tabular-nums; font-weight: 600; font-size: 19px; }
+.head, .legend { z-index: 6; }
+
+/* centred spotlight: the slide dims and the one number that matters takes the stage */
+.spot { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; padding-top: 170px;
+  background: radial-gradient(ellipse 62% 58% at 50% 60%, rgba(9,9,11,.95), rgba(9,9,11,.8));
+  backdrop-filter: blur(7px); -webkit-backdrop-filter: blur(7px); text-align: center; }
+.spot .big { font-size: 300px; }
+.spot .say { font-size: 60px; font-weight: 600; letter-spacing: -0.03em; line-height: 1.12; }
+.spot .sub { font-size: 32px; color: var(--muted); margin-top: 18px; }
+
+/* text helpers */
+.mine { color: var(--mine); }
+.paperc { color: var(--paper); }
+.plusc { color: var(--plus); }
+.muted { color: var(--muted); }
+.num { font-variant-numeric: tabular-nums; letter-spacing: -0.05em; font-weight: 600; line-height: .92; }
+.outline { color: transparent; -webkit-text-stroke: 3px var(--paper); }
+.grad-text { background: linear-gradient(90deg, var(--accent), var(--accent-2), #a78bfa, var(--accent));
+  background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: gradMove 8s linear infinite; }
+@keyframes gradMove { to { background-position: 300% 0; } }
+.grad-text:has(.w) { background: none; animation: none; color: inherit; }
+.avatar { flex: none; border-radius: 50%; padding: 4px; background: linear-gradient(135deg, var(--accent), var(--accent-2)); box-shadow: 0 0 40px rgba(124,108,255,.35); }
+.avatar img { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; border: 3px solid var(--bg); }
+.grad-text .w { background: linear-gradient(90deg, var(--accent), var(--accent-2)); -webkit-background-clip: text; background-clip: text; color: transparent; padding-bottom: .08em; }
+.chip { display: inline-flex; align-items: center; gap: 12px; padding: 12px 22px; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--card); font-size: 24px; color: var(--muted); white-space: nowrap; }
+.chip b { color: var(--fg); font-weight: 600; }
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 22px; position: relative; }
+.cap { font-size: 24px; color: var(--muted); }
+.lbl { font-size: 26px; color: var(--muted); font-weight: 500; letter-spacing: .01em; }
+.abs { position: absolute; }
+
+/* border beam (reference pattern 07) */
+.beam:not(.abs) { position: relative; }
+.beam::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 2px; pointer-events: none; z-index: 2;
+  background: conic-gradient(from var(--beam-angle), transparent 0 74%, var(--accent) 86%, var(--accent-2) 94%, transparent 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+  animation: beamSpin 5s linear infinite; }
+@keyframes beamSpin { to { --beam-angle: 360deg; } }
+
+/* ---------- step reveals: fade + blur + rise (reference pattern 09) ---------- */
+[data-s], [data-h] { transition: opacity .9s var(--ease), filter .9s var(--ease), transform .9s var(--ease);
+  transition-delay: calc(var(--d, 0ms) + var(--x, 0ms)); }
+/* leaving: fast, no delay, so it never overlaps what replaces it */
+[data-s]:not(.vis), [data-h].gone { opacity: 0; filter: blur(12px); transform: translateY(18px); pointer-events: none;
+  transition-duration: .28s; transition-timing-function: ease-in; transition-delay: 0ms; }
+svg [data-s]:not(.vis), svg [data-h].gone { transform: none; }
+.dimmable { transition: opacity .8s var(--ease), filter .8s var(--ease), transform 1s var(--ease); }
+.dim { opacity: .16 !important; filter: blur(1.5px) saturate(.4); }
+.zoom { transition: transform 1.2s var(--ease), opacity .9s var(--ease), filter .9s var(--ease); transform-origin: center; }
+
+/* svg marks */
+svg { overflow: visible; display: block; }
+svg text { font-family: var(--sans); fill: var(--fg); }
+.ax { stroke: #2b2b31; stroke-width: 1.5; }
+.tick { fill: var(--faint); font-size: 22px; }
+.draw { stroke-dasharray: 1 1; stroke-dashoffset: 1; transition: stroke-dashoffset 1.6s var(--ease); transition-delay: var(--d, 0ms); }
+.vis .draw, .draw.vis { stroke-dashoffset: 0; }
+.grow-x { transform-box: fill-box; transform-origin: left center; transform: scaleX(0);
+  transition: transform 1.3s var(--ease); transition-delay: var(--d, 0ms); }
+.grow-y { transform-box: fill-box; transform-origin: center bottom; transform: scaleY(0);
+  transition: transform 1.3s var(--ease); transition-delay: var(--d, 0ms); }
+.vis .grow-x, .vis .grow-y { transform: none; }
+
+/* ---------- cover / closing ---------- */
+.ascii, .ascii-glow { position: absolute; inset: 0; width: 1920px; height: 1080px; z-index: -1; pointer-events: none; }
+.ascii-glow { filter: blur(18px); opacity: .55; mix-blend-mode: screen; }
+.wash { position: absolute; inset: 0; z-index: -2; pointer-events: none;
+  background: radial-gradient(ellipse 60% 55% at 50% 118%, rgba(124,108,255,.35), transparent 70%),
+              radial-gradient(ellipse 40% 35% at 50% 112%, rgba(34,211,238,.28), transparent 70%); }
+.shiny { display: inline-flex; align-items: center; gap: 12px; padding: 8px 20px 8px 8px; border-radius: 999px;
+  border: 1px solid var(--border); background: rgba(15,15,18,.7); backdrop-filter: blur(8px); font-size: 22px; }
+.shiny .tag { padding: 4px 14px; border-radius: 999px; font-weight: 600; font-size: 19px;
+  background: color-mix(in srgb, var(--accent) 22%, transparent); color: #b9b0ff; }
+.shiny .shine { color: transparent; background: linear-gradient(90deg, var(--muted) 0%, var(--muted) 40%, var(--fg) 50%, var(--muted) 60%, var(--muted) 100%);
+  background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; animation: shine 3.5s linear infinite; }
+@keyframes shine { from { background-position: 100% 0; } to { background-position: -150% 0; } }
+[data-split] .w { display: inline-block; opacity: 0; filter: blur(12px); transform: translateY(22px); }
+.vis[data-split] .w, .vis [data-split] .w { animation: wordIn 1s var(--ease) forwards; animation-delay: calc(var(--i) * 80ms + 150ms); }
+@keyframes wordIn { to { opacity: 1; filter: blur(0); transform: none; } }
+
+/* ---------- slide specifics ---------- */
+/* 2 call grid: 100 calls, a ✓ for each that ended in a subscription, a ✕ for the rest */
+.wc { opacity: 0; transition: opacity .6s var(--ease); }
+.vis .wc { opacity: 1; transition-delay: var(--d); }
+.wc .tile { fill: #141418; stroke: #26262c; stroke-width: 1.5; transition: fill .7s var(--ease), stroke .7s var(--ease); }
+.wc .ph { fill: none; stroke: #5b5b64; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; transition: stroke .7s var(--ease), opacity .7s var(--ease); }
+.wc .bad { opacity: .75; transition: opacity .5s var(--ease); }
+.wc .bad path { fill: none; stroke: #f87171; stroke-width: 2.6; stroke-linecap: round; }
+.wc .good { opacity: 0; transition: opacity .5s var(--ease); }
+.wc .good circle { fill: var(--mine); }
+.wc .good path { fill: none; stroke: var(--bg); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.vis .wc.lit .tile { fill: color-mix(in srgb, var(--mine) 16%, transparent); stroke: var(--mine); transition-delay: calc(var(--d) + 1100ms); }
+.vis .wc.lit .ph { stroke: var(--mine); transition-delay: calc(var(--d) + 1100ms); }
+.vis .wc.lit .bad { opacity: 0; transition-delay: calc(var(--d) + 1100ms); }
+.vis .wc.lit .good { opacity: 1; transition-delay: calc(var(--d) + 1100ms); }
+/* step 2: a model that always says "no" misses every buyer */
+.s2.at1 .vis .wc.lit .tile { fill: var(--bg); stroke-dasharray: 6 5; transition-delay: 0ms; }
+.s2.at1 .vis .wc.lit .good { opacity: 0; transition-delay: 0ms; }
+.s2.at1 .vis .wc.lit .ph { opacity: .55; transition-delay: 0ms; }
+.s2.at1 .vis .wc:not(.lit) { opacity: .4; transition-delay: 0ms; }
+
+/* 1 cover: an outbound call, ringing */
+.callcard { display: flex; align-items: center; gap: 26px; }
+.ringer { position: relative; flex: none; width: 88px; height: 88px; border-radius: 50%; display: grid; place-items: center;
+  background: #22c55e; border: 1px solid #4ade80; box-shadow: 0 0 34px rgba(34,197,94,.55); }
+.ringer::before, .ringer::after { content: ""; position: absolute; inset: -1px; border-radius: 50%; border: 2px solid #22c55e;
+  animation: ping 2.4s cubic-bezier(0, 0, .2, 1) infinite; }
+.ringer::after { animation-delay: 1.2s; }
+@keyframes ping { from { transform: scale(1); opacity: .7; } to { transform: scale(1.9); opacity: 0; } }
+.ringer svg { width: 40px; height: 40px; fill: none; stroke: #052e16; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round;
+  animation: buzz 2.4s ease-in-out infinite; transform-origin: 50% 50%; }
+@keyframes buzz { 0%, 30%, 100% { transform: rotate(0); } 5%, 15%, 25% { transform: rotate(-13deg); } 10%, 20% { transform: rotate(13deg); } }
+.dots::after { content: "…"; display: inline-block; width: 1.1em; text-align: left; animation: dots 1.6s steps(4, end) infinite; overflow: hidden; vertical-align: bottom; }
+@keyframes dots { from { width: 0; } to { width: 1.1em; } }
+
+/* 13 thank-you */
+.portrait { border-radius: 36px; padding: 5px; background: linear-gradient(150deg, var(--accent), var(--accent-2));
+  box-shadow: 0 50px 140px -30px rgba(124,108,255,.55); }
+.portrait img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 31px; border: 4px solid var(--bg); }
+.social { display: flex; align-items: center; gap: 22px; font-size: 27px; color: var(--fg); }
+.social .ic { flex: none; width: 62px; height: 62px; border-radius: 17px; display: grid; place-items: center;
+  background: var(--card-2); border: 1px solid var(--border); }
+.social .ic svg { width: 32px; height: 32px; fill: none; stroke: var(--fg); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.social small { display: block; font-size: 19px; color: var(--muted); letter-spacing: .04em; }
+
+/* 3 data table */
+.dtable { width: 100%; border-collapse: separate; border-spacing: 0; font-family: var(--mono); }
+.dtable th { font-family: var(--sans); font-size: 18px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase;
+  color: var(--faint); text-align: left; padding: 0 14px 18px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.dtable td { font-size: 25px; padding: 13px 14px; color: #d4d4d8; border-bottom: 1px solid #17171b; white-space: nowrap; }
+.dtable tr.yes td { color: var(--fg); }
+.dtable td.r, .dtable th.r { text-align: right; }
+.pill { display: inline-block; min-width: 76px; text-align: center; padding: 3px 16px; border-radius: 999px; font-family: var(--sans);
+  font-weight: 600; font-size: 22px; background: #1d1d22; color: var(--muted); }
+.pill.yes { background: color-mix(in srgb, var(--mine) 20%, transparent); color: var(--mine); }
+.s3 .tablewrap { transform-origin: 50% 30%; }
+.s3 .dtable td { transition: padding .6s var(--ease), color .5s, opacity .5s; }
+.s3.at1 .dtable tr.smp td { padding-top: 6px; padding-bottom: 6px; opacity: .28; }
+.s3:not(.at1) .dtable tr.dup, .s3:not(.at1) .dtable tr.duphdr { display: none; }
+.s3.at1 .dtable tr.duphdr { animation: dupIn .6s var(--ease) .2s both; }
+.s3.at1 .dtable tr.dup { animation: dupIn .6s var(--ease) .45s both; }
+.s3.at1 .dtable tr.dup.copy { animation-delay: .65s; }
+@keyframes dupIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.s3 .dtable tr.duphdr td { font-family: var(--sans); font-size: 22px; color: #fbbf24; padding: 22px 14px 8px; border-bottom: 0; white-space: normal; }
+.s3 .dtable tr.dup td { color: var(--fg); background: rgba(251,191,36,.07); border-bottom: 1px solid rgba(251,191,36,.25); position: relative; }
+.s3 .dtable tr.dup td:first-child { box-shadow: inset 4px 0 0 #fbbf24; }
+.s3 .dtable tr.dup.copy td::after { content: ''; position: absolute; left: -2px; right: -2px; top: 50%; height: 3px; margin-top: -1.5px; background: #f87171;
+  transform: scaleX(0); transform-origin: left; transition: transform .35s linear var(--sd, 0ms); }
+.s3 .dtable tr.dup.copy.struck td::after { transform: scaleX(1); }
+.s3 .dtable tr.dup.copy.struck td { color: #71717a; transition-delay: .5s; }
+.s3 .rmtag { display: inline-block; margin-left: 10px; padding: 2px 12px; border-radius: 999px; font-family: var(--sans); font-size: 18px; font-weight: 700;
+  background: #3b1a1c; color: #f87171; position: relative; z-index: 2; opacity: 0; transition: opacity .4s .9s; }
+.s3 .dtable tr.dup.copy.struck .rmtag { opacity: 1; }
+.s3.at2 .tablewrap { opacity: 0; transform: scale(1.18); filter: blur(16px); pointer-events: none; }
+
+/* 5 cleaning */
+.steps5 { display: grid; grid-template-rows: repeat(2, auto); grid-auto-flow: column; grid-auto-columns: 1fr; gap: 28px; }   /* reads down each column: 1-2, 3-4, 5-6 */
+.step5 { padding: 26px 30px; min-height: 196px; display: flex; flex-direction: column; gap: 10px; }
+.step5 .k { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; font-size: 22px;
+  border: 1px solid var(--border); color: var(--muted); }
+.step5 h4 { font-size: 30px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; }
+.step5 p { font-size: 21px; color: var(--muted); line-height: 1.35; }
+.step5.key .k { background: color-mix(in srgb, var(--mine) 18%, transparent); color: var(--mine); border-color: transparent; }
+.step5 .tag { position: absolute; right: 22px; top: 24px; font-size: 16px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--mine); }
+.zoompanel { transform-origin: 46% 20%; }
+.mdot { transition: transform 1.3s var(--ease); }
+.zoompanel[data-s]:not(.vis) { transform: scale(.35); }
+
+/* 12 closing cards */
+.glass { background: rgba(15,15,18,.62); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255,255,255,.08); border-radius: 26px; padding: 34px 36px; }
+
+/* ---------- viewport chrome (outside the stage) ---------- */
+#progress { position: fixed; left: 0; bottom: 0; height: 3px; width: 0; z-index: 30;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2)); transition: width .8s var(--ease); view-transition-name: progress; }
+#controls { position: fixed; right: 22px; bottom: 18px; z-index: 30; display: flex; align-items: center; gap: 4px;
+  padding: 6px; border-radius: 999px; background: rgba(15,15,18,.78); border: 1px solid var(--border);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); transition: opacity .5s var(--ease), transform .5s var(--ease);
+  view-transition-name: controls; font-size: 14px; }
+#controls button { width: 38px; height: 38px; border-radius: 999px; display: grid; place-items: center; color: var(--muted); transition: background .2s, color .2s; }
+#controls button:hover { background: var(--card-2); color: var(--fg); }
+#controls .count { width: auto; min-width: 74px; padding: 0 12px; text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; letter-spacing: .04em; }
+#controls .count:hover, #controls .count[aria-expanded="true"] { background: var(--card-2); color: var(--fg); }
+#menu { position: fixed; right: 22px; bottom: 72px; z-index: 35; width: min(560px, 92vw); max-height: min(74vh, 720px); overflow-y: auto;
+  padding: 10px; border-radius: 18px; background: rgba(15,15,18,.96); border: 1px solid var(--border);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 30px 80px -20px rgba(0,0,0,.8);
+  opacity: 0; transform: translateY(10px) scale(.98); transform-origin: bottom right; pointer-events: none;
+  transition: opacity .25s var(--ease), transform .35s var(--ease); }
+#menu.on { opacity: 1; transform: none; pointer-events: auto; }
+#menu button { width: 100%; display: flex; align-items: baseline; gap: 14px; padding: 11px 14px; border-radius: 11px; text-align: left;
+  font-size: 15px; color: #d4d4d8; transition: background .15s, color .15s; }
+#menu button:hover, #menu button:focus-visible { background: var(--card-2); color: var(--fg); outline: none; }
+#menu button .k { flex: none; min-width: 62px; color: var(--faint); font-variant-numeric: tabular-nums; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; }
+#menu button.cur { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--fg); }
+#menu button.cur .k { color: #b9b0ff; }
+#controls svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+body.idle #controls { opacity: 0; transform: translateY(8px); pointer-events: none; }
+body.idle { cursor: none; }
+/* guided audio mode */
+#guide { position: fixed; left: 50%; bottom: 58px; transform: translateX(-50%); z-index: 60; display: flex; gap: 14px; align-items: center; width: min(1180px, 86vw); justify-content: center; pointer-events: none; }
+#guide > * { pointer-events: auto; }
+#gPlay { flex: none; width: 46px; height: 46px; border-radius: 50%; border: 1px solid rgba(255,255,255,.18); background: rgba(124,108,255,.9); color: #fff; cursor: pointer; display: grid; place-items: center; transition: opacity .3s; }
+#gPlay svg { width: 20px; height: 20px; fill: #fff; }
+body.idle #gPlay { opacity: 0; }
+#gCap { background: rgba(9,9,11,.82); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,.08); padding: 10px 20px; border-radius: 14px; font-size: clamp(13px, 1.25vw, 21px); line-height: 1.45; color: #e4e4e7; }
+#gCap:empty, body.nocap #gCap { display: none; }
+#gStart { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; background: rgba(5,5,8,.62); backdrop-filter: blur(6px); }
+#gStart .gcard { text-align: center; padding: 46px 64px; border-radius: 24px; background: rgba(15,15,20,.92); border: 1px solid rgba(255,255,255,.1); box-shadow: 0 40px 120px -20px rgba(0,0,0,.9); color: #fafafa; font-family: inherit; }
+#gStart .k { font-size: 14px; letter-spacing: .2em; text-transform: uppercase; color: #a78bfa; font-weight: 700; }
+#gStart h3 { font-size: 34px; font-weight: 600; letter-spacing: -.02em; margin: 14px 0 8px; }
+#gStart p { color: #a1a1aa; font-size: 15px; margin: 0; }
+#gStart button { margin: 28px 0 18px; font: inherit; font-size: 20px; font-weight: 600; padding: 14px 34px; border-radius: 999px; border: 0; cursor: pointer; color: #fff; background: linear-gradient(90deg, #7c6cff, #22d3ee); }
+#notes { position: fixed; left: 22px; bottom: 18px; z-index: 30; max-width: min(620px, 46vw); padding: 18px 22px; border-radius: 16px;
+  background: rgba(15,15,18,.92); border: 1px solid var(--border); font-size: 15px; line-height: 1.5; color: #d4d4d8; display: none; }
+#notes.on { display: block; }
+#notes b { color: var(--accent-2); font-weight: 600; display: block; margin-bottom: 6px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; }
+#blackout { position: fixed; inset: 0; background: #000; z-index: 40; display: none; }
+#blackout.on { display: block; }
+
+/* ---------- slide-to-slide transitions (View Transitions API: the title and legend morph) ---------- */
+/* sequential, not a cross-fade: the old slide clears before the new one arrives, so nothing overlaps */
+::view-transition-old(root) { animation: vtOut .34s cubic-bezier(.4, 0, 1, 1) both; }
+::view-transition-new(root) { animation: vtIn .85s var(--ease) .26s both; }
+html[data-dir="back"]::view-transition-old(root) { animation-name: vtOutBack; }
+html[data-dir="back"]::view-transition-new(root) { animation-name: vtInBack; }
+@keyframes vtOut { to { opacity: 0; transform: scale(1.07); filter: blur(14px); } }
+@keyframes vtIn { from { opacity: 0; transform: scale(.94); filter: blur(14px); } }
+@keyframes vtOutBack { to { opacity: 0; transform: scale(.94); filter: blur(14px); } }
+@keyframes vtInBack { from { opacity: 0; transform: scale(1.07); filter: blur(14px); } }
+::view-transition-group(title), ::view-transition-group(legend) { animation-duration: .9s; animation-timing-function: var(--ease); }
+::view-transition-old(title), ::view-transition-new(title) { height: auto; }
+/* the title box glides into place, but the two texts never show at the same time */
+::view-transition-old(title), ::view-transition-old(legend) { animation: vtTextOut .22s ease-in both; }
+::view-transition-new(title), ::view-transition-new(legend) { animation: vtTextIn .6s var(--ease) .24s both; }
+@keyframes vtTextOut { to { opacity: 0; filter: blur(8px); } }
+@keyframes vtTextIn { from { opacity: 0; filter: blur(8px); } }
+/* fallback when the API is missing */
+.slide.enter { animation: vtIn 1s var(--ease) both; }
+
+html.shot *, html.shot *::before, html.shot *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: 0ms !important; transition-delay: 0ms !important; }
+html.shot #controls, html.shot #progress { display: none; }
+/* slide 12 step 4: LR / NN edges draw themselves in */
+.s7 .ed { stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset 1.1s var(--ease) var(--d, 0ms); }
+.s7 .vis .ed { stroke-dashoffset: 0; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="progress"></div>
+<div id="notes"></div>
+<div id="blackout"></div>
+<div id="menu" role="menu" aria-label="All slides"></div>
+<nav id="controls" aria-label="Slide controls">
+  <button id="restartBtn" title="Restart from slide 1 (Home)"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
+  <button id="prevBtn" title="Previous (← ↑ PageUp)"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+  <button class="count" id="count" title="All slides (G)" aria-haspopup="true" aria-expanded="false">1 / 23</button>
+  <button id="nextBtn" title="Next (→ ↓ PageDown Space)"><svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button>
+  <button id="notesBtn" title="Speaker notes (S)"><svg viewBox="0 0 24 24"><path d="M4 5h16M4 10h16M4 15h10M4 20h7"/></svg></button>
+  <button id="fsBtn" title="Fullscreen (F)"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+</nav>
+
+<script src="deck-data.js"></script>
+<script src="assets/computer_crash.captions.js"></script>
+<script>
+(() => {
+'use strict';
+const D = window.DECK_DATA;
+if (!D) { document.getElementById('stage').innerHTML = '<p style="padding:80px;font-size:32px">deck-data.js is missing: run python presentation/build_deck.py</p>'; return; }
+
+/* ================= helpers ================= */
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const SHOT = /[?&#]shot/.test(location.search + location.hash);   // ?shot or #/n/s&shot: no motion, final states (screenshots)
+if (SHOT) document.documentElement.classList.add('shot');
+const reduce = SHOT || matchMedia('(prefers-reduced-motion: reduce)').matches;
+const fmt = (v, d = 0) => Number(v).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+const pct = (v, d = 1) => fmt(v * 100, d) + '%';
+const auc = v => Number(v).toFixed(3);
+const signed = (v, d = 3) => (v < 0 ? '−' : '+') + Math.abs(v).toFixed(d);
+const find = (rows, key, val) => rows.find(r => r[key] === val);
+const html = s => { const t = document.createElement('template'); t.innerHTML = s.trim(); return t.content.firstElementChild; };
+const split = text => text.split(' ').map((w, i) => `<span class="w" style="--i:${i}">${w}</span>`).join(' ');
+const PHONE = 'M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z';
+const spot = (s, inner) => html(`<div class="spot" data-s="${s}"><div>${inner}</div></div>`);
+// contact details for the last slide (leave a value empty to hide that row)
+const ME = { github: 'brunorochat', instagram: ['brunorochat', 'exponential.funnel'], linkedin: 'bruno-rocha-teixeira' };
+function rng(seed) { return () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }; }
+
+/* ================= data ================= */
+const tb = D['02_target_balance'];
+const yes = find(tb, 'outcome', 'subscribed'), no = find(tb, 'outcome', 'did not subscribe');
+const total = yes.contacts + no.contacts;
+const pv = Object.fromEntries(D['03_paper_vs_public'].map(r => [r.metric, r]));
+const years = D['04_rate_by_year'];
+const sig = (s, g) => D['04_strongest_signals'].find(r => r.signal === s && String(r.group) === g);
+const clean5 = D['05_cleaning_steps'];
+const dur = D['05_duration_by_outcome'];
+const paper = D['06_paper_results'];
+const paperNN = find(paper, 'model', 'NN');
+const phases = D['07_method_phases'];
+const models7 = D['07_models'];
+const res = D['08_results_vs_paper'];
+const fsteps = D['09_paper_feature_steps'];
+const refs = D['09_reference_lines'];
+const lift = D['10_lift_curve_2010'];
+const reach = D['10_reach_at_half'];
+const reachOf = s => find(reach, 'source', s).reach_calling_top_half;
+const c11 = D['11_nn_vs_nn_plus'];
+const byRun = D['11_nn_vs_nn_plus_by_run'];
+const choices = D['11_nn_plus_choices'];
+const blocks = D['04_rate_by_time_block'];
+const colsRaw = D['03_columns'];
+const vruns = D['08_validation_runs'];
+const nnVs = m => D['08_nn_vs_each_model'].find(r => r.model === m);
+
+const rolling = phases.find(p => p.phase === 'Rolling window');
+const [, winStr, stepStr] = rolling.procedure.match(/previous ([\d,]+) contacts, predict the next (\d+)/);
+const WINDOW = +winStr.replace(/,/g, ''), STEP = +stepStr;
+const UPDATES = +rolling.scale.match(/(\d+)/)[1];
+const myBest = res.filter(r => r.model !== 'NN+').reduce((a, b) => (b.validation_auc_mine > a.validation_auc_mine ? b : a));
+const myBestLast = res.filter(r => r.model !== 'NN+').reduce((a, b) => (b.last_year_auc_mine > a.last_year_auc_mine ? b : a));
+
+/* ================= slide shell ================= */
+const N = 23;
+const slides = [];
+function slide({ cls = '', eyebrow, title, steps = 1, notes, legend = false, bare = false, part = '', build, onEnter, onLeave, onStep }) {
+  const n = slides.length + 1;
+  const el = html(`<section class="slide ${cls}" aria-label="Slide ${n}">
+      <div class="dot-bg"></div><div class="glow"></div>
+      ${bare ? '' : `<div class="head"><div class="eyebrow"><span class="n">${String(n).padStart(2, '0')}</span>${eyebrow}</div>
+        <h2 class="title">${title}</h2></div>`}
+      ${legend ? `<div class="legend"><span class="m"><i></i>Mine</span><span class="p"><i></i>Paper</span></div>` : ''}
+      ${bare ? '' : '<div class="body"></div>'}
+      ${bare ? '' : `<div class="foot"><span>${part ? `<span class="part">${part}</span>` : ''}Bruno Rocha Teixeira · DS301 Machine Learning</span><span class="pg">${String(n).padStart(2, '0')} / ${N}</span></div>`}
+    </section>`);
+  const body = $('.body', el) || el;
+  build(body, el);
+  slides.push({ el, steps, notes, onEnter, onLeave, onStep, title });
+}
+
+/* ================= ASCII gradient background (inspired by React Bits "Gradient ASCII") ================= */
+class AsciiField {
+  constructor(host, opts) {
+    this.o = Object.assign({ chars: ' =+xX0S8#@', cell: 19, colors: ['#1b1466', '#7c6cff', '#22d3ee', '#effdff'],
+      center: [0, -0.66], radius: [1.05, 0.66], density: .8, flicker: .2, flow: .5, speed: 1, glyphOpacity: .85 }, opts);
+    this.c = html('<canvas class="ascii"></canvas>'); this.g = html('<canvas class="ascii-glow"></canvas>');
+    host.prepend(this.g); host.prepend(this.c);
+    this.ctx = this.c.getContext('2d'); this.gtx = this.g.getContext('2d');
+    this.pal = this.o.colors.map(h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)));
+    this.trail = []; this.t = 0; this.gt = 0; this.intro = 0; this.running = false; this.styles = new Map();
+    this.wash = document.createElement('canvas');
+    this.perm = new Uint8Array(512); const r = rng(1337), p = [...Array(256).keys()];
+    for (let i = 255; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [p[i], p[j]] = [p[j], p[i]]; }
+    for (let i = 0; i < 512; i++) this.perm[i] = p[i & 255];
+    addEventListener('pointermove', e => this.point(e), { passive: true });
+  }
+  point(e) {
+    if (!this.running) return;
+    const r = this.c.getBoundingClientRect(); if (!r.width) return;
+    const x = (e.clientX - r.left) / r.width, y = 1 - (e.clientY - r.top) / r.height;
+    if (x < 0 || x > 1 || y < 0 || y > 1) return;
+    this.trail.push({ x: (x - .5) * (r.width / r.height), y: y - .5, t: performance.now() });
+    if (this.trail.length > 24) this.trail.shift();
+  }
+  noise(x, y) {   // 2D gradient noise, quintic fade
+    const P = this.perm, X = Math.floor(x) & 255, Y = Math.floor(y) & 255; x -= Math.floor(x); y -= Math.floor(y);
+    const f = t => t * t * t * (t * (t * 6 - 15) + 10), u = f(x), v = f(y);
+    const g = (h, a, b) => { const k = h & 7, A = k < 4 ? a : b, B = k < 4 ? b : a; return ((k & 1) ? -A : A) + ((k & 2) ? -2 * B : 2 * B); };
+    const aa = P[P[X] + Y], ab = P[P[X] + Y + 1], ba = P[P[X + 1] + Y], bb = P[P[X + 1] + Y + 1];
+    const l1 = g(aa, x, y) + u * (g(ba, x - 1, y) - g(aa, x, y));
+    const l2 = g(ab, x, y - 1) + u * (g(bb, x - 1, y - 1) - g(ab, x, y - 1));
+    return .5 + .25 * (l1 + v * (l2 - l1));
+  }
+  resize() {
+    const r = this.c.getBoundingClientRect(); if (!r.width) return false;
+    const k = Math.min(devicePixelRatio || 1, 1.5);
+    const w = Math.round(r.width * k), h = Math.round(r.height * k);
+    if (w === this.w && h === this.h) return true;
+    this.w = this.c.width = w; this.h = this.c.height = h;
+    this.g.width = Math.round(w / 3); this.g.height = Math.round(h / 3);
+    this.ch = this.o.cell * (h / 1080); this.cw = this.ch * .6;
+    this.cols = Math.ceil(w / this.cw); this.rows = Math.ceil(h / this.ch);
+    this.wash.width = this.cols; this.wash.height = this.rows; this.wtx = this.wash.getContext('2d');
+    this.img = this.wtx.createImageData(this.cols, this.rows);
+    const r2 = rng(7); this.hash = Float32Array.from({ length: this.cols * this.rows * 2 }, r2);
+    return true;
+  }
+  color(v) {
+    const n = this.pal.length - 1, s = Math.min(1, Math.max(0, (v - .3) / .7)), x = s * s * (3 - 2 * s) * n;
+    const i = Math.min(n - 1, Math.floor(x)), f = x - i, a = this.pal[i], b = this.pal[i + 1];
+    return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
+  }
+  start() {
+    if (this.running) return; this.running = true; this.intro = reduce ? 1 : 0; this.last = performance.now();
+    const loop = now => {
+      if (!this.running) return;
+      const dt = Math.min(.05, Math.max(.001, (now - this.last) / 1000));
+      if (now - this.last >= 30) { this.last = now; if (!reduce) { this.t += dt * this.o.speed * .5; this.gt += dt; this.intro = Math.min(1, this.intro + dt / 2.4); } this.frame(now); }
+      this.raf = requestAnimationFrame(loop);
+    };
+    this.raf = requestAnimationFrame(loop);
+  }
+  stop() { this.running = false; cancelAnimationFrame(this.raf); }
+  frame(now) {
+    if (!this.resize()) return;
+    const { ctx, cols, rows, cw, ch, o, hash } = this, t = this.t, chars = o.chars, NC = chars.length;
+    const aspect = this.w / this.h, img = this.img.data;
+    ctx.clearRect(0, 0, this.w, this.h);
+    ctx.font = `300 ${ch * .92}px ${getComputedStyle(document.body).getPropertyValue('--mono')}`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const trail = this.trail.filter(p => now - p.t < 700); this.trail = trail;
+    const tick = Math.floor(this.gt * 9), [cx0, cy0] = o.center, [rx, ry0] = o.radius;
+    const cx = cx0 + .05 * Math.sin(.45 * t), ry = ry0 * (1 + .04 * Math.sin(.8 * t));
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const idx = r * cols + c, px = ((c + .5) / cols - .5) * aspect, py = .5 - (r + .5) / rows;
+        const wx = this.noise(px * 1.6 + 3.1, py * 1.6 + t * .3) - .5, wy = this.noise(px * 1.6 + 7.7, py * 1.6 - t * .24) - .5;
+        const qx = px + wx * o.flow * .5, qy = py + wy * o.flow * .5;
+        const d = Math.hypot((qx - cx) / rx, (qy - cy0) / ry);
+        let v = Math.min(1, Math.pow(Math.max(0, 1 - d), 1.15) * 1.35);
+        v *= .82 + .36 * this.noise(qx * 2.6 + 11, qy * 2.6 + t * .35);
+        const reveal = Math.min(1, Math.max(0, this.intro * 1.8 - d * .8));
+        v = Math.min(1, v) * reveal;
+        const a = v <= 0 ? 0 : Math.min(1, v / .38), col = this.color(v), j = idx * 4;
+        img[j] = col[0]; img[j + 1] = col[1]; img[j + 2] = col[2]; img[j + 3] = 255 * a * .42;
+        const luma = (.2126 * col[0] + .7152 * col[1] + .0722 * col[2]) / 255 * a;
+        if (luma < .06) continue;
+        const pick = hash[idx * 2], level = hash[idx * 2 + 1];
+        const wob = (((Math.sin((idx * 12.9898 + (tick + Math.floor(level * 9)) * 78.233)) * 43758.5453) % 1 + 1) % 1 - .5) * o.flicker * .4 + (level - .5) * .1;
+        const tone = Math.min(1, Math.max(0, Math.pow(luma, .75) + wob));
+        if (pick > o.density * (1 + (.3 + tone * 1.1 - 1) * .55)) continue;
+        let ci = Math.round(tone * (NC - 1));
+        for (const p of trail) {
+          const k = 1 - (now - p.t) / 700, dd = (px - p.x) ** 2 + (py - p.y) ** 2;
+          if (Math.random() < k * k * Math.exp(-dd / .012)) { ci = 1 + Math.floor(Math.random() * (NC - 1)); break; }
+        }
+        if (ci <= 0) continue;
+        const key = (col[0] >> 3) << 10 | (col[1] >> 3) << 5 | (col[2] >> 3);
+        let st = this.styles.get(key); if (!st) { st = `rgb(${col[0] | 0},${col[1] | 0},${col[2] | 0})`; this.styles.set(key, st); }
+        ctx.fillStyle = st; ctx.globalAlpha = o.glyphOpacity * a * (1 + (.35 + .65 * level - 1) * .55);
+        ctx.fillText(chars[ci], (c + .5) * cw, (r + .5) * ch);
+      }
+    }
+    ctx.globalAlpha = 1;
+    this.wtx.putImageData(this.img, 0, 0);
+    ctx.globalCompositeOperation = 'destination-over'; ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(this.wash, 0, 0, this.w, this.h); ctx.globalCompositeOperation = 'source-over';
+    this.gtx.clearRect(0, 0, this.g.width, this.g.height); this.gtx.drawImage(this.c, 0, 0, this.g.width, this.g.height);
+  }
+}
+
+/* ================= 1 · TITLE ================= */
+let cover;
+slide({
+  cls: 's1', bare: true, title: 'Predicting the Success of Bank Telemarketing',
+  notes: 'Predicting the success of bank telemarketing: my models against a published study, Moro, Cortez & Rita (2014). Part 1 explores the data; part 2 asks whether my models can beat the paper; part 3 gives the answer.',
+  build(_, el) {
+    el.append(html('<div class="wash"></div>'));
+    el.append(html(`<div class="abs covercol" style="left:160px;right:160px;top:170px">
+        <div data-s="0"><span class="shiny"><span class="tag">DS301</span><span class="shine">Machine Learning · Final Project</span></span></div>
+        <h1 class="vis" data-split style="font-size:112px;font-weight:600;letter-spacing:-0.05em;line-height:1.02;margin:44px 0 30px;max-width:1500px;view-transition-name:title">
+          ${split('Predicting the Success of')} <span class="grad-text">${split('Bank Telemarketing')}</span></h1>
+        <p data-s="0" style="--d:700ms;font-size:48px;font-weight:500;letter-spacing:-0.02em;color:var(--muted);max-width:960px;line-height:1.2">
+          <span style="color:var(--fg)">my models</span> vs Moro, Cortez &amp; Rita (2014)</p>
+      </div>`));
+    el.append(html(`<div class="abs" data-s="0" style="--d:1000ms;left:160px;right:160px;bottom:84px;display:flex;justify-content:space-between;align-items:flex-end;font-size:24px;color:var(--muted)">
+        <div style="display:flex;align-items:center;gap:26px;padding:14px 34px 14px 14px;border-radius:999px;background:rgba(9,9,11,.82);border:1px solid var(--border);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 20px 60px -10px rgba(0,0,0,.8)"><div class="avatar" style="width:120px;height:120px"><img src="assets/me.jpg" alt="Bruno Rocha Teixeira"></div><div style="line-height:1.55"><div style="color:var(--fg);font-size:30px;font-weight:600">Bruno Rocha Teixeira</div><span style="color:#d4d4d8">Professor Padideh Sani · December 2026</span></div></div>
+        <a href="https://github.com/brunorochat/ds301-bank-telemarketing" target="_blank" rel="noopener" style="font-family:var(--mono);font-size:21px;padding:10px 18px;border-radius:12px;background:rgba(9,9,11,.72);border:1px solid var(--border);backdrop-filter:blur(10px)">github.com/brunorochat/ds301-bank-telemarketing</a>
+      </div>`));
+    $('.covercol', el).append(html(`<div class="glass callcard" data-s="0" style="--d:1300ms;display:inline-flex;margin-top:40px;padding:22px 34px 22px 24px;border-radius:999px">
+        <div class="ringer"><svg viewBox="0 0 24 24"><path d="${PHONE}"/></svg></div>
+        <div style="min-width:0">
+          <div style="font-size:16px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);white-space:nowrap">Outbound call · Portuguese bank</div>
+          <div style="font-size:31px;font-weight:600;margin-top:6px"><span class="dots">Calling client</span></div>
+          <div style="font-size:22px;color:var(--muted);margin-top:4px">Offer: term deposit · <span style="color:var(--fg)">will they subscribe?</span></div>
+        </div></div>`));
+    cover = new AsciiField(el, {});
+  },
+  onEnter() { cover.start(); }, onLeave() { cover.stop(); },
+});
+
+/* ================= section dividers: each part clearly opens ================= */
+function divider({ cls = '', no, eyebrow, titleHtml, title, sub, agenda, notes }) {
+  slide({
+    cls: `divider ${cls}`, bare: true, title, notes,
+    build(_, el) {
+      const n = slides.length + 1;
+      el.append(html(`<div class="wash" style="background:radial-gradient(ellipse 55% 50% at 50% 52%, color-mix(in srgb, var(--accent-2) 16%, transparent), transparent 70%)"></div>`));
+      el.append(html(`<div class="bignum" data-s="0">${no}</div>`));
+      el.append(html(`<div class="abs" style="left:160px;right:160px;top:0;bottom:60px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center">
+          <div class="eyebrow" data-s="0" style="justify-content:center;font-size:26px">${eyebrow}</div>
+          <h2 class="vis" data-split style="font-size:120px;font-weight:600;letter-spacing:-0.05em;line-height:1.02;margin-top:30px;max-width:1600px;view-transition-name:title">${titleHtml}</h2>
+          <div data-s="0" style="--d:800ms;font-size:36px;color:var(--muted);margin-top:34px;max-width:1300px;line-height:1.35">${sub}</div>
+          <div data-s="0" style="--d:1100ms;display:flex;gap:14px;flex-wrap:wrap;justify-content:center;margin-top:64px;max-width:1640px">
+            ${agenda.map((a, k) => `<span class="agenda"><b>${String(n + 1 + k).padStart(2, '0')}</b>${a}</span>`).join('')}</div></div>`));
+      el.append(html(`<div class="foot"><span>Bruno Rocha Teixeira · DS301 Machine Learning</span><span class="pg">${String(n).padStart(2, '0')} / ${N}</span></div>`));
+    },
+  });
+}
+
+divider({
+  cls: 'eda', no: '01', title: 'Part 1 · Exploratory data analysis',
+  eyebrow: 'Part 1 · EDA',
+  titleHtml: `${split('Exploratory')} <span class="grad-text">${split('data analysis')}</span>`,
+  sub: `What ${fmt(total)} real calls from a Portuguese bank tell us, before any model`,
+  agenda: ['The dataset', 'Real rows vs the paper', 'How a call works', 'The business problem', 'Key finding: drift', 'Who subscribes', 'Data cleaning'],
+  notes: 'Part 1: exploratory data analysis. Green throughout this section means "what the raw data says". First the shape of the dataset and some real rows, then how a call works, the business problem, the drift between years, who subscribes, and how I cleaned it.',
+});
+
+/* ================= 2a · THE DATASET (shape first) ================= */
+const FAM = { 'Client': '#4ade80', 'Last contact': '#2dd4bf', 'Campaign history': '#a3e635', 'Economy': '#94a3b8', 'Target': '#f472b6' };
+const featCols = colsRaw.filter(c => c.group !== 'Target');
+const nNum = featCols.filter(c => c.kind === 'numeric').length, nCat = featCols.length - nNum;
+const unk = colsRaw.filter(c => c.unknown_share > 0).sort((x, y) => y.unknown_share - x.unknown_share);
+const mon = ym => { const [y, m] = ym.split('-'); return new Date(+y, +m - 1).toLocaleString('en-US', { month: 'short' }) + ' ' + y; };
+slide({
+  cls: 's2a eda', part: 'Part 1 · EDA', steps: 3, eyebrow: 'EDA · the dataset',
+  title: `${fmt(total)} calls × ${colsRaw.length} columns`,
+  notes: `The public UCI release: one row per phone call, ${fmt(total)} rows and ${colsRaw.length} columns, from ${mon(pv.first_contact.public_data)} to ${mon(pv.last_contact.public_data)}. ${featCols.length} features plus the target (did the client subscribe?). Four families: ${Object.keys(FAM).filter(g => g !== 'Target').map(g => `${g.toLowerCase()} (${colsRaw.filter(c => c.group === g).length})`).join(', ')}. ${nNum} numeric, ${nCat} categorical. Step 2: the cryptic names translated, e.g. default = has credit in default, pdays = days since a call in the last campaign, euribor3m = the 3-month rate banks lend each other at. Step 3: no blank cells, but ${unk.length} columns use the answer "unknown", mostly ${unk[0].column} (${pct(unk[0].unknown_share)}).`,
+  build(b) {
+    const W = 1664, cw = W / colsRaw.length, hy = 236, by = 252, bh = 226;
+    let g = '', top = '', x = 0;   // top: drawn after the grid lines
+    // family brackets
+    Object.keys(FAM).forEach((fam, fi) => {
+      const n = colsRaw.filter(c => c.group === fam).length, x1 = x + 6, x2 = x + n * cw - 6;
+      g += `<g class="z3fade" data-s="0" style="--d:${fi * 120}ms"><path d="M${x1} 52 V40 H${x2} V52" fill="none" stroke="${FAM[fam]}" stroke-width="3"/>
+        <text x="${(x1 + x2) / 2}" y="26" text-anchor="middle" font-size="${n > 1 ? 24 : 20}" font-weight="700" style="fill:${FAM[fam]}">${n > 1 ? `${fam} · ${n}` : fam}</text></g>`;
+      x += n * cw;
+    });
+    colsRaw.forEach((c, i) => {
+      const cx = i * cw + cw / 2, col = FAM[c.group];
+      g += `<g class="${c.unknown_share > 0 ? '' : 'z3fade'}" data-s="0" style="--d:${200 + i * 35}ms">
+        <text class="hdr${c.meaning ? ' cry' : ''}" transform="translate(${cx + 8} ${hy}) rotate(-90)" font-size="24" font-weight="600" style="transition:opacity .4s;fill:${c.group === 'Target' ? col : 'var(--fg)'}">${c.column === 'y' ? 'subscribed (y)' : c.column}</text>
+        <rect class="stripe" x="${i * cw + 4}" y="${by}" width="${cw - 8}" height="${bh}" rx="6" fill="${col}" fill-opacity=".16" stroke="${col}" stroke-opacity=".5" stroke-width="1.5"/>
+        <text x="${cx}" y="${by + bh + 40}" text-anchor="middle" font-size="22" font-weight="700" style="fill:var(--muted)">${c.kind === 'numeric' ? '#' : 'Aa'}</text></g>`;
+      if (c.meaning) {   // step 2: the plain-English meaning types itself into the column
+        const [l1, l2] = c.meaning.split('|');
+        top += `<g class="tr" data-s="1" data-h="2"><text transform="translate(${cx} ${by + bh - 14}) rotate(-90)">
+          <tspan x="0" y="${l2 ? -3 : 7}" font-size="18" font-weight="700" style="fill:var(--fg)" data-full="${l1}">${l1}</tspan>
+          ${l2 ? `<tspan x="0" y="18" font-size="16" style="fill:var(--muted)" data-full="${l2}">${l2}</tspan>` : ''}</text></g>`;
+      }
+      if (c.unknown_share > 0) {
+        const h = Math.max(4, bh * c.unknown_share);
+        g += `<g data-s="2" style="--d:${i * 40}ms"><rect x="${i * cw + 4}" y="${by}" width="${cw - 8}" height="${h}" rx="6" fill="#f87171"/>
+          <text x="${cx}" y="${by + h + 32}" text-anchor="middle" font-size="22" font-weight="700" style="fill:#fecaca">${pct(c.unknown_share, c.unknown_share < .01 ? 1 : 0)}</text></g>`;
+      }
+    });
+    g += top;
+    g += `<g class="z3fade" data-s="0" style="--d:900ms"><text x="${W}" y="${by + bh + 78}" text-anchor="end" font-size="20" style="fill:var(--faint)"># numeric · Aa categorical</text></g>`;
+    b.append(html(`<div class="abs z3" style="left:0;top:-28px;transform-origin:0 0;transition:transform 1.3s var(--ease)"><svg width="${W}" height="570">${g}</svg></div>`));
+    // step 3 zoom: callout next to the 6 columns that answer "unknown"
+    b.append(html(`<div class="abs card" data-s="2" style="--d:1900ms;left:800px;top:20px;width:864px;padding:30px 36px">
+        <div style="font-size:34px;font-weight:700"><span style="color:#f87171">“unknown”</span> = the client didn't say</div>
+        <div class="muted" style="font-size:22px;margin-top:6px">not a blank cell: a real answer category, in ${unk.length} client columns</div>
+        <div style="margin-top:22px;display:grid;grid-template-columns:auto 1fr auto;gap:12px 20px;align-items:center">
+          ${unk.map(c => `<b style="font-size:26px">${c.column}</b><div style="height:14px;border-radius:7px;background:#27272a;position:relative"><div style="position:absolute;inset:0 auto 0 0;width:${Math.max(1, c.unknown_share / unk[0].unknown_share * 100)}%;border-radius:7px;background:#f87171"></div></div><b style="font-size:26px;color:#fecaca;text-align:right">${pct(c.unknown_share, c.unknown_share < .01 ? 1 : 0)}</b>`).join('')}
+        </div>
+        <div style="font-size:24px;margin-top:22px;line-height:1.35"><b>default</b>: about <b style="color:#f87171">1 in ${Math.round(1 / unk[0].unknown_share)}</b> clients wouldn't say if they have credit in default</div></div>`));
+    const kpi = (v, l, s0 = 0, d = 0) => `<div data-s="${s0}" style="--d:${d}ms"><div class="num" style="font-size:66px">${v}</div><div class="muted" style="font-size:24px;margin-top:6px">${l}</div></div>`;
+    b.append(html(`<div class="abs" data-h="2" style="left:0;right:0;bottom:0;display:flex;justify-content:space-between">
+        ${kpi(`<span class="mine">${fmt(total)}</span>`, 'rows · one per phone call', 0, 1000)}
+        ${kpi(`${featCols.length} <span class="muted" style="font-size:40px">+ 1</span>`, 'features + target', 0, 1100)}
+        ${kpi(`${nNum} <span class="muted" style="font-size:40px">/</span> ${nCat}`, 'numeric / categorical', 0, 1200)}
+        ${kpi(`${mon(pv.first_contact.public_data)} <span class="muted" style="font-size:40px">→</span> ${mon(pv.last_contact.public_data)}`, `${pv.years_covered.public_data} years of calls`, 0, 1300)}</div>`));
+    b.append(html(`<div class="abs" data-s="2" style="left:0;right:0;bottom:0;display:flex;align-items:baseline;gap:28px">
+        <div class="num" style="font-size:66px;color:#f87171">0</div><div style="font-size:30px">blank cells, but <b style="color:#fca5a5">${unk.length} columns</b> answer “unknown”: worst is <b>default</b>, ${pct(unk[0].unknown_share)} of clients</div></div>`));
+  },
+  onStep(el, s) {
+    $$('.hdr.cry', el).forEach(t => { t.style.opacity = s === 1 ? .3 : ''; });
+    clearTimeout(el._zoomT);   // step 3: zoom into the "unknown" columns
+    const z = $('.z3', el), zoom = on => { z.style.transform = on ? 'translate(-125px, -168px) scale(1.52)' : '';
+      $$('.z3fade', el).forEach(f => { f.style.transition = 'opacity .6s'; f.style.opacity = on ? 0 : ''; }); };
+    if (s === 2) { if (reduce) zoom(true); else el._zoomT = setTimeout(() => zoom(true), 1000); } else zoom(false);
+    (el._typers || []).forEach(id => { clearTimeout(id); clearInterval(id); });
+    el._typers = [];
+    $$('.tr tspan', el).forEach((t, i) => {
+      const full = t.dataset.full;
+      if (s !== 1 || reduce) { t.textContent = full; return; }
+      t.textContent = '';
+      el._typers.push(setTimeout(() => {   // typewriter, one column after another
+        let k = 0;
+        const id = setInterval(() => { t.textContent = full.slice(0, ++k); if (k >= full.length) clearInterval(id); }, 26);
+        el._typers.push(id);
+      }, 250 + i * 70));
+    });
+  },
+});
+
+/* ================= 3 · DATA AT A GLANCE ================= */
+const dupPair = D['03_duplicate_pair'];
+slide({
+  cls: 's3 eda', part: 'Part 1 · EDA', steps: 4, eyebrow: 'EDA · the data at a glance', title: 'What the data looks like',
+  notes: `Eight real rows of the public data. Step 2: a real duplicate, rows ${fmt(dupPair[0].row)} and ${fmt(dupPair[1].row)}, identical in all ${dupPair[0].columns_identical} columns. The data has ${dupPair[0].copies_removed} exact copies like this; cleaning keeps one and drops the rest (${fmt(pv.contacts.public_data)} to ${fmt(pv.contacts.public_data - dupPair[0].copies_removed)} rows). Step 3: compared with the paper, the public release has fewer calls (${fmt(pv.contacts.public_data)} vs ${fmt(pv.contacts.paper)}), half the years (${pv.years_covered.public_data} vs ${pv.years_covered.paper}) and far fewer features (${pv.features_available.public_data} vs ${pv.features_available.paper}). Step 4: the features gap is the one that matters.`,
+  build(b, el) {
+    const rows = D['03_sample_rows'];
+    const cols = [['age', 'Age', 'r'], ['job', 'Job'], ['marital', 'Marital'], ['education', 'Education'], ['contact', 'Contact'],
+      ['month', 'Month'], ['calls_this_campaign', 'Calls', 'r'], ['previous_outcome', 'Prev. outcome'], ['euribor3m', 'Euribor', 'r'], ['subscribed', 'Subscribed']];
+    const tr = rows.map((r, i) => `<tr class="smp ${r.subscribed}" data-s="0" style="--d:${200 + i * 90}ms">${cols.map(([k, , a]) =>
+      `<td class="${a || ''}">${k === 'subscribed' ? `<span class="pill ${r[k]}">${r[k]}</span>` : r[k]}</td>`).join('')}</tr>`).join('');
+    // step 2: a real pair of exact duplicates; the copy gets struck through
+    const dupRows = dupPair.map((r, j) => `<tr class="dup${r.is_copy ? ' copy' : ''}" data-s="1" style="--d:${250 + j * 180}ms">${cols.map(([k, , a], ci) =>
+      `<td class="${a || ''}" style="--sd:${ci * 45}ms">${k === 'subscribed' ? `<span class="pill ${r[k]}">${r[k]}</span>${r.is_copy ? '<span class="rmtag">removed</span>' : ''}` : r[k]}</td>`).join('')}</tr>`).join('');
+    const kept = pv.contacts.public_data - dupPair[0].copies_removed;
+    b.append(html(`<div class="tablewrap zoom"><table class="dtable"><thead><tr data-s="0">${cols.map(([, h, a]) => `<th class="${a || ''}">${h}</th>`).join('')}</tr></thead>
+        <tbody>${tr}<tr class="duphdr" data-s="1"><td colspan="${cols.length}"><b>⚠ Exact duplicate</b> · rows ${fmt(dupPair[0].row)} and ${fmt(dupPair[1].row)} match in all ${dupPair[0].columns_identical} columns</td></tr>${dupRows}</tbody></table>
+        <div style="position:relative;margin-top:26px">
+          <div class="cap" data-s="0" data-h="1" style="--d:1100ms">${rows.length} of ${fmt(pv.contacts.public_data)} real calls · ${pv.features_available.public_data} facts about each one · did they subscribe?</div>
+          <div class="cap" data-s="1" style="--d:2300ms;position:absolute;left:0;top:0;color:var(--fg)"><b style="color:#f87171">${dupPair[0].copies_removed}</b> exact copies like this one removed, keeping the first · <b>${fmt(pv.contacts.public_data)} → ${fmt(kept)}</b> calls</div></div></div>`));
+
+    const metrics = [['contacts', 'Calls', v => fmt(v)], ['years_covered', 'Years covered', v => `${v} yrs`], ['features_available', 'Features', v => fmt(v)]];
+    const W = 1060;
+    const rowsHtml = metrics.map(([k, label, f], i) => {
+      const p = pv[k].paper, m = pv[k].public_data, mx = Math.max(p, m);
+      return `<div class="dimmable cmp-${k}" style="display:grid;grid-template-columns:330px 1fr;align-items:center;height:168px">
+        <div style="font-size:40px;font-weight:600;letter-spacing:-0.02em">${label}</div>
+        <svg width="${W + 200}" height="120">
+          <rect x="0" y="6" width="${W * p / mx}" height="46" rx="6" fill="none" stroke="var(--paper)" stroke-width="3"/>
+          <text x="${W * p / mx + 22}" y="40" font-size="34" style="fill:var(--paper)">${f(p)}</text>
+          <rect class="grow-x" style="--d:${300 + i * 150}ms" x="0" y="64" width="${W * m / mx}" height="46" rx="6" fill="var(--mine)"/>
+          <text x="${W * m / mx + 22}" y="99" font-size="40" font-weight="700">${f(m)}</text>
+        </svg></div>`;
+    }).join('');
+    b.append(html(`<div class="abs" data-s="2" style="left:0;right:0;top:-10px">
+        <div style="display:flex;gap:34px;margin:0 0 18px 330px;font-size:24px;color:var(--muted)">
+          <span><i style="display:inline-block;width:34px;height:16px;border:3px solid var(--paper);border-radius:4px;margin-right:12px"></i>Paper (Moro et al., 2014)</span>
+          <span style="color:var(--fg)"><i style="display:inline-block;width:34px;height:16px;background:var(--mine);border-radius:4px;margin-right:12px"></i>Public data (what I had)</span></div>
+        ${rowsHtml}</div>`));
+    const fewer = Math.round((1 - pv.features_available.public_data / pv.features_available.paper) * 100);
+    el.append(spot(3, `<div class="num mine big">${fewer}%</div>
+        <div class="say" style="margin-top:26px">fewer features to learn from</div>
+        <div class="sub"><b class="paperc">${pv.features_available.paper}</b> in the paper → <b class="mine">${pv.features_available.public_data}</b> in the public data · most were never released</div>`));
+  },
+  onStep(el, s) {
+    ['contacts', 'years_covered'].forEach(k => $(`.cmp-${k}`, el).classList.toggle('dim', s >= 3));
+    clearTimeout(el._strikeT);
+    const copy = $('tr.dup.copy', el);
+    copy.classList.remove('struck');
+    if (s === 1) { if (reduce) copy.classList.add('struck'); else el._strikeT = setTimeout(() => copy.classList.add('struck'), 1500); }
+    else if (s > 1) copy.classList.add('struck');
+  },
+});
+
+/* ================= 2b · HOW A CALL WORKS (the process and its outcomes) ================= */
+const cell = sig('Contact type', 'cellular'), land = sig('Contact type', 'telephone');
+const oneCall = sig('Calls in this campaign', '1'), manyCalls = sig('Calls in this campaign', '7+');
+const againShare = 1 - oneCall.contacts / total;
+slide({
+  cls: 's2b eda', part: 'Part 1 · EDA', steps: 4, eyebrow: 'EDA · how a call works',
+  title: 'One call, one offer, two possible answers',
+  notes: `The process behind every row. The bank picks a client from its list; an agent calls (${pct(cell.contacts / total, 0)} on mobile, ${pct(land.contacts / total, 0)} on landline) and offers a term deposit: the client locks savings away for a fixed time at a fixed interest rate. Step 2: two outcomes. ${fmt(yes.contacts)} calls (${pct(yes.share)}) ended in a yes; ${fmt(no.contacts)} (${pct(no.share)}) in a no. Step 3: a no is not always final: the campaign calls again. ${pct(againShare, 0)} of contacts were the second call or later, and the yes rate falls with every call, from ${pct(oneCall.rate)} at the first call to ${pct(manyCalls.rate)} at seven or more. Step 4: where a model helps: rank the list before anyone dials, so the likely buyers get called first.`,
+  build(b) {
+    const IC = {
+      list: '<svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+      call: `<svg viewBox="0 0 24 24"><path d="${PHONE}"/></svg>`,
+      offer: '<svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
+    };
+    const nodes = [[0, 'list', 'STEP 1', 'Pick a client', `from the bank’s list · <b style="color:var(--fg)">${fmt(total)}</b> calls`],
+      [420, 'call', 'STEP 2', 'An agent calls', `mobile <b style="color:var(--fg)">${pct(cell.contacts / total, 0)}</b> · landline <b style="color:var(--fg)">${pct(land.contacts / total, 0)}</b>`],
+      [840, 'offer', 'STEP 3', 'Offers a deposit', 'savings locked for a fixed time, at a fixed rate']];
+    // connectors + outcome ribbons + call-again loop
+    const top = 160, ch = 290, band = 230, yW = Math.max(14, band * yes.share), nW = band - yW;
+    const y0 = top + (ch - band) / 2, yesY = 40, noY = 420;
+    // a sankey ribbon: band [a,b] at the offer card's edge flows into band [c,d] at an outcome card
+    const ribbon = (a, bb, c, d, col, op) => `<path d="M1140 ${a} C1245 ${a} 1245 ${c} 1350 ${c} L1350 ${d} C1245 ${d} 1245 ${bb} 1140 ${bb} Z" fill="${col}" fill-opacity="${op}"/>`;
+    const svg = `<svg class="abs" style="left:0;top:0" width="1664" height="760">
+        <defs><marker id="fa" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#71717a"/></marker>
+          <marker id="fl" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#f87171"/></marker></defs>
+        <g data-s="0" style="--d:500ms"><line class="draw" pathLength="1" x1="304" x2="410" y1="${top + ch / 2}" y2="${top + ch / 2}" stroke="#71717a" stroke-width="4" marker-end="url(#fa)"/></g>
+        <g data-s="0" style="--d:900ms"><line class="draw" pathLength="1" x1="724" x2="830" y1="${top + ch / 2}" y2="${top + ch / 2}" stroke="#71717a" stroke-width="4" marker-end="url(#fa)"/></g>
+        <g data-s="1">${ribbon(y0, y0 + yW, yesY + 100 - yW / 2, yesY + 100 + yW / 2, 'var(--mine)', .7)}</g>
+        <g data-s="1" style="--d:150ms">${ribbon(y0 + yW, y0 + band, noY + 100 - nW / 2, noY + 100 + nW / 2, '#3f3f46', .85)}</g>
+        <g data-s="2"><path class="draw" pathLength="1" d="M1420 ${noY + 210} C1420 760 570 760 570 ${top + ch + 14}" fill="none" stroke="#f87171" stroke-width="4" stroke-dasharray="10 9" marker-end="url(#fl)"/></g>
+      </svg>`;
+    b.append(html(`<div class="abs" style="left:0;top:-40px;width:1664px;height:760px">${svg}
+        ${nodes.map(([x, k, st, h, t], i) => `<div class="card fnode" data-s="0" style="--d:${i * 400}ms;left:${x}px;top:${top}px;height:${ch}px">
+          <div class="ic">${IC[k]}</div><div class="st">${st}</div><h4>${h}</h4><p>${t}</p></div>`).join('')}
+        <div class="card fout" data-s="1" style="--d:500ms;top:${yesY}px;border-color:color-mix(in srgb,var(--mine) 45%,transparent)">
+          <div style="font-size:26px;font-weight:600"><b class="mine">✓</b> Yes, subscribes</div>
+          <div class="big mine" style="margin-top:10px">${pct(yes.share)}</div><p class="muted" style="font-size:22px;margin:8px 0 0">${fmt(yes.contacts)} calls · the goal</p></div>
+        <div class="card fout" data-s="1" style="--d:650ms;top:${noY}px">
+          <div style="font-size:26px;font-weight:600"><b style="color:#f87171">✕</b> No</div>
+          <div class="big" style="margin-top:10px">${pct(no.share)}</div><p class="muted" style="font-size:22px;margin:8px 0 0">${fmt(no.contacts)} calls · time spent, nothing sold</p></div>
+        <div data-s="2" style="--d:500ms;position:absolute;left:680px;top:${top + ch + 36}px;width:450px;text-align:center">
+          <div style="font-size:26px;font-weight:600;color:#fca5a5">↺ Not now? They call again</div>
+          <div class="muted" style="font-size:22px;margin-top:6px"><b style="color:var(--fg)">${pct(againShare, 0)}</b> of calls were a 2nd try or later<br>yes rate falls from <b style="color:var(--fg)">${pct(oneCall.rate, 0)}</b> to <b style="color:var(--fg)">${pct(manyCalls.rate, 0)}</b> by the 7th</div></div>
+        <div class="flow-model" data-s="3"><span>★ Part 2: a model ranks this list first</span></div>
+      </div>`));
+  },
+});
+
+/* ================= 2 · BUSINESS PROBLEM ================= */
+slide({
+  cls: 's2 eda', part: 'Part 1 · EDA', steps: 2, eyebrow: 'EDA · the business problem',
+  title: `${Math.round(no.share * 10)} in 10 calls are wasted`,
+  notes: `Only ${pct(yes.share)} of ${fmt(total)} calls ended in a subscription. Step 2: always guessing "no" is ${pct(no.share)} accurate and finds nobody, so accuracy is useless. We rank clients before calling and judge models by ranking quality: AUC and reach.`,
+  build(b) {
+    const lit = new Set(); const r = rng(42); const nYes = Math.round(yes.share * 100);
+    while (lit.size < nYes) lit.add(Math.floor(r() * 100));
+    let dots = '';
+    for (let i = 0; i < 100; i++) {
+      const cx = 31 + (i % 10) * 62, cy = 31 + Math.floor(i / 10) * 62;
+      dots += `<g class="wc${lit.has(i) ? ' lit' : ''}" style="--d:${i * 9}ms">
+        <rect class="tile" x="${cx - 26}" y="${cy - 26}" width="52" height="52" rx="14"/>
+        <path class="ph" transform="translate(${cx - 13} ${cy - 10}) scale(.95)" d="${PHONE}"/>
+        <g class="bad" transform="translate(${cx + 15} ${cy - 15})"><path d="M-4 -4 L4 4 M4 -4 L-4 4"/></g>
+        <g class="good" transform="translate(${cx + 15} ${cy - 15})"><circle r="9.5"/><path d="M-4.2 .2 L-1.2 3.2 L4.2 -3"/></g></g>`;
+    }
+    b.append(html(`<div class="abs" data-s="0" style="left:0;top:10px"><svg width="620" height="620" viewBox="0 0 620 620">${dots}</svg>
+        <div class="cap" style="margin-top:22px;display:flex;gap:26px;align-items:center">1 icon = 1% of calls
+          <span><b class="mine">✓</b> subscribed</span><span><b style="color:#f87171">✕</b> did not</span></div></div>`));
+    b.append(html(`<div class="abs" data-s="0" data-h="1" style="--d:900ms;left:820px;top:90px">
+        <div class="num mine" style="font-size:300px"><span data-count="${yes.share * 100}" data-dec="1">0</span>%</div>
+        <div style="font-size:42px;margin-top:34px;line-height:1.3">of ${fmt(total)} calls ended<br>in a subscription</div></div>`));
+    b.append(html(`<div class="abs" data-s="1" style="left:820px;top:40px;right:0">
+        <div class="lbl">Always guess “no”, and you are</div>
+        <div class="num" style="font-size:220px;margin:14px 0 6px"><span data-count="${no.share * 100}" data-dec="1">0</span>%</div>
+        <div style="font-size:42px">accurate… and find <span class="mine num" style="font-size:64px">0</span> of ${fmt(yes.contacts)} buyers</div>
+        <div class="chip" style="margin-top:56px;font-size:28px;padding:16px 28px">So we <b>rank clients</b> before calling, judged by <b class="mine">AUC</b> and <b class="mine">reach</b></div>
+      </div>`));
+  },
+});
+
+/* ================= 4 · DRIFT ================= */
+const y08 = years[0], y10 = years[years.length - 1];
+slide({
+  cls: 's4 eda', part: 'Part 1 · EDA', steps: 3, eyebrow: 'EDA · key finding',
+  title: `Subscriptions jumped from ${Math.round(y08.rate * 100)}% to ${Math.round(y10.rate * 100)}%`,
+  notes: `Subscription rate by year: ${years.map(y => `${y.year} ${pct(y.rate)}`).join(', ')}. Step 2: models learn from 2008–2009 and are tested on 2010, a very different future. That is why the last-year test is hard. Step 3: the same story in 10 equal time blocks: the rate climbed from ${pct(blocks[0].rate)} to ${pct(blocks[blocks.length - 1].rate)} while the 3-month Euribor fell from ${blocks[0].euribor3m_avg}% to ${blocks[blocks.length - 1].euribor3m_avg}%. The economy changed under the models.`,
+  build(b) {
+    const base = 600, H = 440, mx = .6, cw = 170, gap = 86;
+    let cols = '';
+    years.forEach((y, i) => {
+      const x = 40 + i * (cw + gap), h = H * y.rate / mx;
+      cols += `<rect class="grow-y" style="--d:${200 + i * 220}ms" x="${x}" y="${base - h}" width="${cw}" height="${h}" rx="8" fill="var(--mine)" opacity="${.55 + .225 * i}"/>
+        <text data-s="0" style="--d:${900 + i * 220}ms" x="${x + cw / 2}" y="${base - h - 24}" text-anchor="middle" font-size="58" font-weight="700">${pct(y.rate)}</text>
+        <text x="${x + cw / 2}" y="${base + 50}" text-anchor="middle" font-size="36" font-weight="600">${y.year}</text>
+        <text x="${x + cw / 2}" y="${base + 86}" text-anchor="middle" font-size="22" style="fill:var(--faint)">${fmt(y.contacts)} calls</text>`;
+    });
+    const xr = i => 40 + i * (cw + gap);
+    const trainTop = base - H * Math.max(years[0].rate, years[1].rate) / mx - 120, testTop = base - H * y10.rate / mx - 120;
+    const br = (x1, x2, y, label, color) => `<path d="M${x1} ${y + 18} V${y} H${x2} V${y + 18}" fill="none" stroke="${color}" stroke-width="3"/>
+        <text x="${(x1 + x2) / 2}" y="${y - 16}" text-anchor="middle" font-size="24" font-weight="700" letter-spacing="3" style="fill:${color}">${label}</text>`;
+    b.append(html(`<div class="abs" data-s="0" style="left:0;top:-20px"><svg width="820" height="720">
+        <line class="ax" x1="20" x2="800" y1="${base}" y2="${base}"/>${cols}
+        <g data-s="1">${br(xr(0), xr(1) + cw, trainTop, 'TRAIN', 'var(--muted)')}${br(xr(2), xr(2) + cw, testTop, 'TEST', 'var(--mine)')}</g>
+      </svg></div>`));
+    const ratio = y10.rate / y08.rate;
+    const trainC = years.slice(0, -1).reduce((a, y) => a + y.contacts, 0), trainY = years.slice(0, -1).reduce((a, y) => a + y.subscribers, 0);
+    b.append(html(`<div class="abs" data-s="0" data-h="1" style="--d:1200ms;left:930px;top:120px">
+        <div class="num mine" style="font-size:240px">${fmt(ratio, 1)}×</div>
+        <div style="font-size:40px;margin-top:30px;line-height:1.3">higher subscription rate<br>in ${y10.year} than in ${y08.year}</div></div>`));
+    b.append(html(`<div class="abs" data-s="1" data-h="2" style="left:930px;top:70px;right:0">
+        <div style="font-size:52px;font-weight:600;letter-spacing:-0.03em;line-height:1.12">Models learn from the past,<br>then face a <span class="mine">different future</span></div>
+        <div style="display:flex;flex-direction:column;gap:18px;margin-top:48px;align-items:flex-start">
+          <span class="chip"><b>Train</b> ${years[0].year}–${years[years.length - 2].year} · ${fmt(trainC)} calls · ${pct(trainY / trainC)} subscribed</span>
+          <span class="chip" style="border-color:color-mix(in srgb,var(--mine) 45%,transparent)"><b class="mine">Test</b> ${y10.year} · ${fmt(y10.contacts)} calls · ${pct(y10.rate)} subscribed</span></div></div>`));
+    // step 3: the same drift in 10 equal time blocks, against the Euribor rate
+    const bx = i => 70 + i * 66, bw = 46, bb = 470, bh = 380, rmx = .5, emx = 5;
+    let tbars = '', epts = [];
+    blocks.forEach((t, i) => {
+      const h = bh * t.rate / rmx, x = bx(i);
+      tbars += `<rect class="grow-y" style="--d:${150 + i * 70}ms" x="${x}" y="${bb - h}" width="${bw}" height="${h}" rx="5" fill="var(--mine)" opacity="${.45 + .055 * i}"/>`;
+      if (i === 0 || i === blocks.length - 1) tbars += `<text data-s="2" style="--d:${800 + i * 70}ms" x="${x + bw / 2}" y="${bb - h - 16}" text-anchor="middle" font-size="34" font-weight="700">${pct(t.rate, 0)}</text>`;
+      tbars += `<text x="${x + bw / 2}" y="${bb + 34}" text-anchor="middle" font-size="20" style="fill:var(--faint)">${t.time_block_1_to_10}</text>`;
+      epts.push([x + bw / 2, bb - bh * t.euribor3m_avg / emx]);
+    });
+    const e0 = blocks[0], e1 = blocks[blocks.length - 1];
+    const eline = `<polyline class="draw" pathLength="1" style="--d:700ms" points="${epts.map(q => q.join(',')).join(' ')}" fill="none" stroke="#e4e4e7" stroke-width="4" stroke-dasharray="1 0"/>
+        ${epts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="6" fill="var(--bg)" stroke="#e4e4e7" stroke-width="3" data-s="2" style="--d:900ms"/>`).join('')}
+        <text data-s="2" style="--d:1000ms" x="${epts[0][0] - 10}" y="${epts[0][1] - 22}" font-size="24" font-weight="600">Euribor ${fmt(e0.euribor3m_avg, 1)}%</text>
+        <text data-s="2" style="--d:1100ms" x="${epts[epts.length - 1][0] + 20}" y="${epts[epts.length - 1][1] + 8}" font-size="24" font-weight="600" text-anchor="start">${fmt(e1.euribor3m_avg, 1)}%</text>`;
+    b.append(html(`<div class="abs" data-s="2" style="left:900px;top:-20px;right:0">
+        <div class="lbl" style="margin-bottom:10px">Subscription rate as interest rates fell</div>
+        <div style="display:flex;gap:30px;font-size:22px;color:var(--muted);margin-bottom:6px">
+          <span><i style="display:inline-block;width:26px;height:14px;background:var(--mine);border-radius:3px;margin-right:10px"></i>subscribed</span>
+          <span><i style="display:inline-block;width:26px;height:0;border-top:4px solid #e4e4e7;margin:0 10px 4px 0;vertical-align:middle"></i>3-month Euribor</span></div>
+        <svg width="820" height="560"><line class="ax" x1="50" x2="760" y1="${bb}" y2="${bb}"/>${tbars}${eline}
+          <text x="${bx(0)}" y="${bb + 70}" font-size="20" style="fill:var(--faint)">10 equal time blocks, oldest → newest</text></svg></div>`));
+  },
+});
+
+/* ================= 4b · WHO SUBSCRIBES (small multiples) ================= */
+const avgRate = yes.share, pastWin = sig('Previous campaign outcome', 'success');
+slide({
+  cls: 's4b eda', part: 'Part 1 · EDA', steps: 2, eyebrow: 'EDA · who subscribes',
+  title: `Past buyers say yes ${Math.round(pastWin.rate / avgRate)}× more often`,
+  notes: `Subscription rate by group; the dashed line is the average, ${pct(avgRate)}. Green bars are above average. Clients who said yes in a previous campaign subscribe at ${pct(pastWin.rate)}. Mobile beats landline (${pct(sig('Contact type', 'cellular').rate)} vs ${pct(sig('Contact type', 'telephone').rate)}). Age is U-shaped: students and retirees say yes most. Every extra call lowers the rate, from ${pct(sig('Calls in this campaign', '1').rate)} at one call to ${pct(sig('Calls in this campaign', '7+').rate)} at seven or more. Step 2: the strongest signal, centred.`,
+  build(b, el) {
+    const panels = [
+      ['Previous campaign', 'Previous campaign outcome', [['success', 'success'], ['failure', 'failure'], ['nonexistent', 'none']]],
+      ['Contact type', 'Contact type', [['cellular', 'mobile'], ['telephone', 'landline']]],
+      ['Age', 'Age group', [['17-25', '17–25'], ['26-30', '26–30'], ['31-40', '31–40'], ['41-50', '41–50'], ['51-60', '51–60'], ['61+', '61+']]],
+      ['Calls this campaign', 'Calls in this campaign', [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5-6', '5–6'], ['7+', '7+']]]];
+    const PW = 800, base = 208, H = 160, mx = .7, ay = base - H * avgRate / mx;
+    const cells = panels.map(([title, key, groups], pi) => {
+      const slot = (PW - 40) / groups.length, w = Math.min(120, slot * .62);
+      const bars = groups.map(([g, lab], i) => {
+        const r = sig(key, g), h = Math.max(4, H * r.rate / mx), x = 20 + i * slot + (slot - w) / 2, up = r.rate > avgRate;
+        return `<rect class="grow-y" style="--d:${pi * 160 + i * 60}ms" x="${x}" y="${base - h}" width="${w}" height="${h}" rx="6" fill="${up ? 'var(--mine)' : '#3f3f46'}"/>
+          <text data-s="0" style="--d:${500 + pi * 160 + i * 60}ms;fill:${up ? 'var(--fg)' : 'var(--muted)'}" x="${x + w / 2}" y="${base - h - 14}" text-anchor="middle" font-size="28" font-weight="700">${pct(r.rate, 0)}</text>
+          <text x="${x + w / 2}" y="${base + 36}" text-anchor="middle" font-size="24" style="fill:var(--muted)">${lab}</text>`;
+      }).join('');
+      return `<div class="card dimmable pan-${pi}" data-s="0" style="--d:${pi * 120}ms;padding:22px 26px 6px">
+        <div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:30px;font-weight:600">${title}</span>
+          ${pi === 0 ? `<span style="font-size:20px;color:var(--muted)"><i style="display:inline-block;width:30px;border-top:2px dashed #a1a1aa;margin-right:10px;vertical-align:middle"></i>average ${pct(avgRate)}</span>` : ''}</div>
+        <svg width="${PW}" height="256" style="margin-top:2px">
+          <line class="ax" x1="0" x2="${PW}" y1="${base}" y2="${base}"/>${bars}
+          <line x1="0" x2="${PW}" y1="${ay}" y2="${ay}" stroke="#a1a1aa" stroke-width="2" stroke-dasharray="7 7"/>
+</svg></div>`;
+    }).join('');
+    b.append(html(`<div class="abs" style="left:0;right:0;top:-30px;display:grid;grid-template-columns:1fr 1fr;gap:20px 32px">${cells}</div>`));
+    el.append(spot(1, `<div class="num mine big">${pct(pastWin.rate, 0)}</div>
+        <div class="say" style="margin-top:26px">of past buyers say yes again</div>
+        <div class="sub">vs <b style="color:var(--fg)">${pct(avgRate)}</b> on average · <b class="mine">${fmt(pastWin.contacts)}</b> clients, the best list to call first</div>`));
+  },
+});
+
+/* ================= 5 · CLEANING ================= */
+const rowsBefore = total, rowsAfter = clean5[clean5.length - 1].rows_after;
+slide({
+  cls: 's5 eda', part: 'Part 1 · EDA', steps: 3, eyebrow: 'EDA · data cleaning',
+  title: `${fmt(rowsBefore)} rows in, ${fmt(rowsAfter)} clean rows out`,
+  notes: `Six simple, explainable fixes. Step 2: the key one is removing call duration. Median call: ${find(dur, 'outcome', 'did not subscribe').median_seconds} s for "no" vs ${find(dur, 'outcome', 'subscribed').median_seconds} s for "yes". It is only known after the call ends, so it gives the answer away. Step 3: that is data leakage. It is not noise, it is a real signal, but it comes from the future: when the model ranks clients, no call has happened yet. Keeping it would inflate every test score, and the tests could not catch it, because the test data has duration too.`,
+  build(b) {
+    const nice = s => s.replace(/ to /g, ' → ').replace('was_contacted_before (0/1)', '“contacted before”').replace('default_unknown (0/1)', '“didn’t answer”')
+      .replace('log(1 + campaign)', 'log(calls)').replace('Drop exact duplicate rows', `Drop ${fmt(rowsBefore - rowsAfter)} duplicates`).replace('Drop duration', 'Drop call duration');
+    const cards = clean5.map((s, i) => `<div class="card step5 dimmable ${i === 1 ? 'key beam' : ''}" data-s="0" style="--d:${200 + i * 110}ms">
+        ${i === 1 ? '<span class="tag">The key fix</span>' : ''}<div class="k">${s.step}</div>
+        <h4>${nice(s.change)}</h4><p>${s.reason}</p></div>`).join('');
+    b.append(html(`<div class="steps5" style="margin-top:4px">${cards}</div>`));
+    const no5 = find(dur, 'outcome', 'did not subscribe'), yes5 = find(dur, 'outcome', 'subscribed');
+    const W = 780, mx = Math.ceil(yes5.median_seconds / 100) * 100 + 50;
+    const bar = (r, y, color, label, d) => `<text x="0" y="${y - 18}" font-size="28" style="fill:var(--muted)">${label}</text>
+        <rect class="grow-x" style="--d:${d}ms" x="0" y="${y}" width="${W * r.median_seconds / mx}" height="64" rx="8" fill="${color}"/>
+        <text x="${W * r.median_seconds / mx + 22}" y="${y + 50}" font-size="56" font-weight="700">${r.median_seconds} s</text>`;
+    b.append(html(`<div class="abs card zoompanel" data-s="1" style="left:190px;right:190px;top:-20px;padding:46px 56px;background:#0c0c10;box-shadow:0 40px 120px -20px rgba(0,0,0,.9)">
+        <div style="display:flex;justify-content:space-between;align-items:baseline">
+          <div style="font-size:46px;font-weight:600;letter-spacing:-0.03em">Call duration gives the answer away</div>
+          <div class="lbl">median call length</div></div>
+        <svg width="1100" height="300" style="margin-top:54px">${bar(no5, 30, '#3f3f46', 'Did not subscribe', 300)}${bar(yes5, 190, 'var(--mine)', 'Subscribed', 450)}</svg>
+        <div style="font-size:30px;margin-top:10px">Known only <b>after</b> the call ends → <span class="mine" style="font-weight:600">removed before modeling</span></div>
+        <div class="leak-stamp" data-s="2" style="--d:0ms">⚠ DATA LEAKAGE<small>information from the future</small></div></div>`));
+    // step 3: why it leaks — the model decides before the call; duration only exists after it
+    b.append(html(`<div class="abs leakline" data-s="2" style="--d:250ms;left:190px;right:190px;top:462px"><svg width="1284" height="240">
+        <defs><marker id="lk" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#f87171"/></marker></defs>
+        <line x1="60" x2="1224" y1="70" y2="70" stroke="#3f3f46" stroke-width="4" stroke-linecap="round"/>
+        <circle cx="160" cy="70" r="15" fill="var(--mine)"/><circle cx="642" cy="70" r="26" fill="#18181b" stroke="#71717a" stroke-width="3"/>
+        <path transform="translate(630 58) scale(1)" d="${PHONE}" fill="none" stroke="#e4e4e7" stroke-width="2"/>
+        <circle cx="1124" cy="70" r="15" fill="#f87171"/>
+        <text x="160" y="28" text-anchor="middle" font-size="22" font-weight="700" letter-spacing="2" style="fill:var(--mine)">BEFORE THE CALL</text>
+        <text x="160" y="116" text-anchor="middle" font-size="24" font-weight="600">the model ranks clients</text>
+        <text x="160" y="146" text-anchor="middle" font-size="22" style="fill:var(--muted)">duration = ?</text>
+        <text x="642" y="28" text-anchor="middle" font-size="22" font-weight="700" letter-spacing="2" style="fill:var(--muted)">THE CALL</text>
+        <text x="1124" y="28" text-anchor="middle" font-size="22" font-weight="700" letter-spacing="2" style="fill:#f87171">AFTER THE CALL</text>
+        <text x="1124" y="116" text-anchor="middle" font-size="24" font-weight="600">duration is known</text>
+        <text x="1124" y="146" text-anchor="middle" font-size="22" style="fill:var(--muted)">…and so is the answer</text>
+        <path class="tl-draw" pathLength="1" stroke-dasharray="1 1" d="M1040 162 C900 222 400 222 290 162" fill="none" stroke="#f87171" stroke-width="3.5" marker-end="url(#lk)"/>
+        <text x="642" y="234" text-anchor="middle" font-size="22" font-weight="700" style="fill:#fca5a5">✕ can’t send it back in time</text>
+      </svg></div>`));
+  },
+  onStep(el, s) {
+    $$('.step5', el).forEach(c => c.classList.toggle('dim', s >= 1));
+    const zp = $('.zoompanel', el);   // step 3: the chart steps back to make room for the leakage timeline
+    zp.style.transition = 'transform .6s var(--ease), opacity .5s, filter .5s'; zp.style.transformOrigin = '50% 0';
+    zp.style.transform = s >= 2 ? 'translateY(-34px) scale(.84)' : '';
+  },
+});
+
+divider({
+  no: '02', title: 'Part 2 · Can we beat the paper with public data?',
+  eyebrow: 'Part 2 · Machine learning',
+  titleHtml: `${split('Can we beat the paper')} <span class="grad-text">${split('with public data?')}</span>`,
+  sub: `My models vs Moro, Cortez &amp; Rita (2014)<br><span style="font-size:28px">The data I tested: <b style="color:var(--fg)">${fmt(rowsAfter)}</b> clean calls · <b style="color:var(--fg)">${pv.features_available.public_data}</b> features · ${years[0].year}–${y10.year}</span>`,
+  agenda: ['The paper', 'My reproduction'],
+  notes: `Part 2: machine learning. Leaving EDA. Cyan from here on means my models; amber means the paper. The question: with only the public data, ${fmt(rowsAfter)} clean calls and ${pv.features_available.public_data} features, can my models match or beat the published results?`,
+});
+
+/* ================= 6 · THE PAPER ================= */
+const paperReach = reachOf('NN (paper)');
+slide({
+  cls: 's6', part: 'Part 2 · Machine learning', steps: 2, eyebrow: 'The paper · Moro, Cortez & Rita (2014)',
+  title: `The benchmark: AUC ${auc(paperNN.validation_auc)}, ${Math.round(paperReach * 100)}% reach`,
+  notes: `This is the bar to beat. The paper compared four models; its neural network won with validation AUC ${auc(paperNN.validation_auc)} (${auc(paperNN.last_year_auc)} on its most recent year). Step 2: calling the top half of its ranked list found ${Math.round(paperReach * 100)}% of buyers. I chose it because it uses a neural network, is reproducible, can be extended, and is the same problem as marketing lead scoring.`,
+  build(b) {
+    const x0 = 150, W = 700, sx = v => x0 + (v - .5) / .5 * W, rowH = 128;
+    let g = '';
+    [.5, .6, .7, .8, .9, 1].forEach(v => { g += `<line class="ax" x1="${sx(v)}" x2="${sx(v)}" y1="10" y2="${4 * rowH + 10}" style="stroke:#1d1d22"/>
+        <text class="tick" x="${sx(v)}" y="${4 * rowH + 50}" text-anchor="middle">${v.toFixed(1)}</text>`; });
+    g += `<text class="tick" x="${sx(.5)}" y="${4 * rowH + 80}" text-anchor="middle" font-size="18">random</text><text class="tick" x="${sx(1)}" y="${4 * rowH + 80}" text-anchor="middle" font-size="18">perfect</text>`;
+    paper.forEach((p, i) => {
+      const y = 30 + i * rowH, nn = p.model === 'NN';
+      g += `<text x="${x0 - 30}" y="${y + 48}" text-anchor="end" font-size="40" font-weight="${nn ? 700 : 500}" style="fill:${nn ? 'var(--fg)' : 'var(--muted)'}">${p.model}</text>
+        <rect class="grow-x" style="--d:${200 + i * 140}ms" x="${sx(.5)}" y="${y}" width="${sx(p.validation_auc) - sx(.5)}" height="66" rx="7"
+          fill="${nn ? 'rgba(251,191,36,.18)' : 'rgba(251,191,36,.06)'}" stroke="var(--paper)" stroke-width="${nn ? 3.5 : 2.5}"/>
+        <text data-s="0" style="--d:${900 + i * 140}ms;fill:var(--paper)" x="${sx(p.validation_auc) + 20}" y="${y + 48}" font-size="${nn ? 50 : 40}" font-weight="700">${auc(p.validation_auc)}</text>`;
+    });
+    b.append(html(`<div class="abs" data-s="0" style="left:0;top:-10px"><div class="lbl" style="margin:0 0 16px 150px">Paper · validation AUC</div>
+        <svg width="1000" height="640">${g}</svg></div>`));
+    const why = [['Neural network', 'its best model is an MLP'], ['Reproducible', 'method fully described'], ['Extendable', 'room to improve the network'], ['Lead scoring', 'same problem as marketing']];
+    b.append(html(`<div class="abs" data-s="0" data-h="1" style="--d:1100ms;left:1100px;top:30px;right:0;display:flex;flex-direction:column;gap:18px">
+        <div class="lbl">Why this paper</div>${why.map(([a, c]) => `<div class="card" style="padding:20px 26px"><div style="font-size:30px;font-weight:600">${a}</div><div class="muted" style="font-size:21px;margin-top:4px">${c}</div></div>`).join('')}</div>`));
+    b.append(html(`<div class="abs" data-s="1" style="left:1100px;top:10px;right:0">
+        <div class="num outline" style="font-size:250px">${Math.round(paperReach * 100)}%</div>
+        <div style="font-size:38px;line-height:1.3;margin-top:28px">of buyers found by calling<br>the <b>top half</b> of the list</div>
+        <div class="chip" style="margin-top:44px"><b style="color:var(--paper)">${auc(paperNN.last_year_auc)}</b> AUC on its most recent year</div></div>`));
+  },
+});
+
+const MCOL = { LR: '#60a5fa', DT: '#34d399', SVM: '#fb7185', NN: '#22d3ee', 'NN+': '#a78bfa' };   // per-model colours
+/* ================= 7 · REPRODUCTION ================= */
+slide({
+  cls: 's7', part: 'Part 2 · Machine learning', steps: 4, eyebrow: 'My reproduction', title: 'Same method, rebuilt in Python',
+  notes: `Same four models, same settings and tuning, same two tests. Test 1: 20 random splits of ${fmt(phases[0].contacts)} calls from ${phases[0].period}. Step 2, test 2: a rolling window over ${fmt(rolling.contacts)} calls from ${rolling.period}: train on the previous ${fmt(WINDOW)}, predict the next ${STEP}, slide forward, ${UPDATES} times per model. Step 3: tuning differed only slightly (NN chose 2 hidden nodes vs 6). So differences in results come from the data, not the method. Step 4: how the two models I compare score one client. LR is one scorecard: each clue gets a weight, add them up, squash into a probability. NN puts detectors in between: each hidden neuron learns its own scorecard (mine has 2), and the final scorecard combines them. Weights are illustrative.`,
+  build(b) {
+    const W = 1664, tot = years.reduce((a, y) => a + y.contacts, 0), sx = c => W * c / tot, ty = 150, th = 64;
+    let acc = 0, seg = '';
+    years.forEach((y, i) => {
+      const x = sx(acc), w = sx(y.contacts); acc += y.contacts;
+      const last = i === years.length - 1;
+      seg += `<rect x="${x + 1}" y="${ty}" width="${w - 2}" height="${th}" rx="6" fill="${last ? 'var(--mine)' : i ? '#24242b' : '#1b1b21'}"/>`;
+      seg += last ? `<text x="${x + w}" y="${ty + th + 44}" text-anchor="end" font-size="28" font-weight="600" style="fill:var(--mine)">${y.year} · ${fmt(y.contacts)}</text>`
+        : `<text x="${x + 26}" y="${ty + 43}" font-size="28" font-weight="600">${y.year} <tspan style="fill:var(--muted)" font-weight="400">· ${fmt(y.contacts)} calls</tspan></text>`;
+    });
+    const oldW = sx(tot - years[years.length - 1].contacts), r = rng(5);
+    let splits = '';
+    for (let k = 0; k < 20; k++) { const st = r() * (oldW * 2 / 3); splits += `<rect x="0" y="${k * 4}" width="${oldW}" height="2.4" fill="#2a2a31"/><rect x="${st}" y="${k * 4}" width="${oldW / 3}" height="2.4" fill="var(--accent)" opacity=".85"/>`; }
+    // zoom strip: the last WINDOW + test contacts
+    const zN = WINDOW + rolling.contacts, zx0 = sx(tot - zN), zy = 400, zh = 70, zs = c => W * c / zN;
+    const strip = `<g data-s="1">
+        <rect x="${zx0}" y="${ty - 8}" width="${W - zx0}" height="${th + 16}" rx="9" fill="none" stroke="var(--fg)" stroke-width="2" stroke-dasharray="6 6"/>
+        <path d="M${zx0} ${ty + th + 8} L0 ${zy} M${W} ${ty + th + 8} L${W} ${zy}" stroke="#3a3a42" stroke-width="2"/>
+        <rect x="0" y="${zy}" width="${zs(WINDOW)}" height="${zh}" rx="6" fill="#1b1b21"/>
+        <rect x="${zs(WINDOW)}" y="${zy}" width="${W - zs(WINDOW)}" height="${zh}" rx="6" fill="color-mix(in srgb, var(--mine) 22%, transparent)"/>
+        <g class="slider"><rect x="0" y="${zy - 10}" width="${zs(WINDOW)}" height="${zh + 20}" rx="10" fill="rgba(124,108,255,.12)" stroke="var(--accent)" stroke-width="3"/>
+          <text x="${zs(WINDOW) / 2}" y="${zy + 47}" text-anchor="middle" font-size="30" font-weight="600">train on the previous ${fmt(WINDOW)} calls</text>
+          <rect x="${zs(WINDOW) + 6}" y="${zy - 10}" width="18" height="${zh + 20}" rx="5" fill="var(--mine)"/>
+          <text x="${zs(WINDOW) + 15}" y="${zy - 26}" text-anchor="end" font-size="28" font-weight="700" style="fill:var(--mine)">predict next ${STEP} ↓</text></g>
+      </g>`;
+    b.append(html(`<div class="abs" data-h="3" style="left:0;top:-30px"><svg width="${W}" height="560">
+        <g data-s="0"><text x="0" y="22" font-size="26" font-weight="600">Test 1 <tspan style="fill:var(--muted)" font-weight="400">· 20 random 2/3 train, 1/3 validation splits · ${phases[0].period}</tspan></text>
+          <g transform="translate(0 46)">${splits}</g></g>
+        <g data-s="0" style="--d:300ms">${seg}</g>
+        <text data-s="0" style="--d:500ms;fill:var(--mine)" x="${W}" y="22" text-anchor="end" font-size="26" font-weight="600">Test 2 · rolling window · ${rolling.period}</text>
+        ${strip}
+        <text data-s="1" style="--d:400ms" x="0" y="${zy + zh + 64}" font-size="30">Train → predict ${STEP} → slide forward · <tspan font-weight="700" style="fill:var(--mine)">${UPDATES}×</tspan> per model</text>
+      </svg></div>`));
+    const tuned = { LR: 'no tuning needed' };
+    models7.forEach(m => { if (m.model !== 'LR') tuned[m.model] = m.chosen_hyperparameter.replace(/gamma/g, 'γ').replace(/\^(-?[\d.]+)/g, '<sup>$1</sup>').replace('ccp_alpha', 'pruning α'); });
+    b.append(html(`<div class="abs" style="left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);gap:24px">
+        ${['LR', 'DT', 'SVM', 'NN'].map((m, i) => `<div class="card mcard" data-m="${m}" data-s="2" style="--d:${i * 110}ms;padding:22px 26px;transition:opacity .5s, border-color .5s">
+          <div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:40px;font-weight:700">${m}</span><span class="mine" style="font-size:20px;font-weight:600">✓ paper's settings</span></div>
+          <div class="muted" style="font-size:21px;margin-top:8px">${tuned[m]}</div></div>`).join('')}</div>`));
+    // step 4: how LR and NN score one client (same illustration as the explainer video)
+    const IN = [['Past campaign: yes', 1], ['Mobile phone', 1], ['Age 60+', 1], ['Low interest rate', 1], ['Landline', 0], ['7+ calls', 0]];
+    const LRW = [2.1, .8, .6, 1.2, -.9, -.7], LRB = -3.2;
+    const H1 = [2.4, .6, .5, 1.8, -.4, -.3], H2 = [-.8, -.3, -.2, -.6, 1.9, 1.6];
+    const sig = z => 1 / (1 + Math.exp(-z));
+    const lrZ = LRB + IN.reduce((a, [, v], i) => a + v * LRW[i], 0), lrP = sig(lrZ);
+    const C_LR = MCOL.LR, C_NN = MCOL.NN, GOOD = '#4ade80', BAD = '#f87171';
+    const pw = 810, ph = 540, iy = i => 96 + i * 72, ix = 262;
+    const curve = (x1, y1, x2, y2) => `M${x1} ${y1} C${(x1 + x2) / 2} ${y1} ${(x1 + x2) / 2} ${y2} ${x2} ${y2}`;
+    const pills = IN.map(([t, v], i) => `<g opacity="${v ? 1 : .45}"><rect x="18" y="${iy(i) - 25}" width="${ix - 18}" height="50" rx="12" fill="#121216" stroke="#2a2a31" stroke-width="1.5"/>
+        <text x="34" y="${iy(i) + 7}" font-size="20">${t}</text>
+        <rect x="${ix - 40}" y="${iy(i) - 15}" width="28" height="30" rx="7" fill="${v ? 'color-mix(in srgb, var(--accent) 35%, transparent)' : '#1d1d22'}"/>
+        <text x="${ix - 26}" y="${iy(i) + 7}" text-anchor="middle" font-size="19" font-weight="700" style="fill:${v ? 'var(--fg)' : 'var(--faint)'}">${v}</text></g>`).join('');
+    const edge = (d, w, v, k, pulse) => {
+      const col = w > 0 ? GOOD : BAD, op = v ? .9 : .22, sw = 1.5 + Math.abs(w) * 2.2;
+      return `<path class="ed" pathLength="1" d="${d}" fill="none" stroke="${col}" stroke-opacity="${op}" stroke-width="${sw}" style="--d:${300 + k * 60}ms"/>` +
+        (pulse ? `<circle r="6" fill="#fff" opacity="0"><animateMotion dur="1.6s" begin="${(k % 6) * .27}s" repeatCount="indefinite" path="${d}"/><animate attributeName="opacity" values="0;1;1;0" dur="1.6s" begin="${(k % 6) * .27}s" repeatCount="indefinite"/></circle>` : '');
+    };
+    // LR panel
+    const sx0 = 470, sy0 = 300;
+    let lr = pills;
+    IN.forEach(([, v], i) => {
+      const d = curve(ix, iy(i), sx0 - 52, sy0);
+      lr += edge(d, LRW[i], v, i, v);
+      lr += `<text x="${ix + 12}" y="${iy(i) - 11}" font-size="18" font-weight="700" style="fill:${LRW[i] > 0 ? GOOD : BAD};opacity:${v ? 1 : .5}">${LRW[i] > 0 ? '+' : '−'}${Math.abs(LRW[i])}</text>`;
+    });
+    lr += `<circle cx="${sx0}" cy="${sy0}" r="52" fill="#0f1420" stroke="${C_LR}" stroke-width="4"/>
+      <text x="${sx0}" y="${sy0 + 13}" text-anchor="middle" font-size="38" font-weight="700">${lrZ.toFixed(1)}</text>
+      <text x="${sx0}" y="${sy0 + 84}" text-anchor="middle" font-size="19" style="fill:var(--muted)">add up</text><text x="${sx0}" y="${sy0 + 108}" text-anchor="middle" font-size="19" style="fill:var(--muted)">start at ${LRB}</text>`;
+    const gx0 = 585, gx1 = 785, gy0 = 420, gy1 = 190, gz = z => gx0 + (z + 6) / 12 * (gx1 - gx0), gp = p => gy0 - p * (gy0 - gy1);
+    let sp = ''; for (let z = -6; z <= 6.01; z += .25) sp += `${sp ? 'L' : 'M'}${gz(z).toFixed(1)} ${gp(sig(z)).toFixed(1)} `;
+    lr += `<path d="M${sx0 + 54} ${sy0} L${gx0 - 6} ${sy0}" stroke="#3a3a42" stroke-width="2.5"/>
+      <path d="M${gx0} ${gy0} L${gx1} ${gy0}" stroke="#2a2a31" stroke-width="1.5"/>
+      <path class="ed" pathLength="1" d="${sp}" fill="none" stroke="${C_LR}" stroke-width="4" style="--d:900ms"/>
+      <circle cx="${gz(lrZ)}" cy="${gp(lrP)}" r="9" fill="#fff" stroke="${C_LR}" stroke-width="3"/>
+      <text x="${gx0 + 4}" y="${gy1 + 10}" font-size="56" font-weight="700" style="fill:${C_LR}">${Math.round(lrP * 100)}%</text>
+      <text x="${(gx0 + gx1) / 2}" y="${gy0 + 34}" text-anchor="middle" font-size="19" style="fill:var(--muted)">squash → chance of yes</text>`;
+    // NN panel
+    const hx = 520, hy = [190, 420], ox = 722, oy = 305;
+    const h = [.93, .12], nnP = .86;   // same values as the explainer video
+    let nn = pills, k = 0;
+    [H1, H2].forEach((Wh, j) => IN.forEach(([, v], i) => { nn += edge(curve(ix, iy(i), hx - 44, hy[j]), Wh[i] * .7, v, k, v && Math.abs(Wh[i]) > 1); k++; }));
+    [[2.6, 0], [-1.8, 1]].forEach(([w, j]) => { nn += edge(curve(hx + 44, hy[j], ox - 50, oy), w * .8, 1, 12 + j, j === 0); });
+    h.forEach((a, j) => { nn += `<circle cx="${hx}" cy="${hy[j]}" r="44" fill="${a > .5 ? 'color-mix(in srgb, #4ade80 45%, #0b0f14)' : '#0b0f14'}" stroke="${C_NN}" stroke-width="4"/>
+        <text x="${hx}" y="${hy[j] + 11}" text-anchor="middle" font-size="30" font-weight="700">${a.toFixed(2)}</text>
+        <text x="${hx}" y="${hy[j] + (j ? 76 : -60)}" text-anchor="middle" font-size="19" style="fill:${a > .5 ? GOOD : 'var(--muted)'}">${j ? 'detector 2 · quiet' : 'detector 1 · fires'}</text>`; });
+    nn += `<circle cx="${ox}" cy="${oy}" r="50" fill="#0b0f14" stroke="${C_NN}" stroke-width="4"/>
+      <text x="${ox}" y="${oy + 12}" text-anchor="middle" font-size="34" font-weight="700">${nnP.toFixed(2)}</text>
+      <text x="${ox}" y="${oy + 100}" text-anchor="middle" font-size="52" font-weight="700" style="fill:${C_NN}">${Math.round(nnP * 100)}%</text>`;
+    const panel = (left, col, name, sub, svg, d) => `<div class="card" data-s="3" style="--d:${d}ms;position:absolute;left:${left}px;top:0;width:${pw}px;height:${ph}px;padding:0;border-color:color-mix(in srgb, ${col} 45%, transparent)">
+        <div style="position:absolute;left:24px;top:16px;font-size:30px;font-weight:700"><span style="color:${col}">${name}</span> <span class="muted" style="font-weight:400;font-size:24px">· ${sub}</span></div>
+        <svg width="${pw}" height="${ph}" style="position:absolute;left:0;top:14px">${svg}</svg></div>`;
+    b.append(html(`<div class="abs lrnn" style="left:0;top:-36px;width:1664px;height:${ph}px;pointer-events:none">
+        ${panel(0, C_LR, 'LR', 'one scorecard: weigh, add up, squash', lr, 0)}
+        ${panel(854, C_NN, 'NN', 'detectors first, then one final score', nn, 250)}
+        <div data-s="3" style="--d:1400ms;position:absolute;left:0;right:0;top:${ph + 10}px;text-align:center;font-size:20px;color:var(--faint)">same client, same 6 clues · weights are illustrative, the real models learn theirs from the data</div></div>`));
+  },
+  onStep(el, s) {
+    $('.slider', el).style.animation = s >= 1 && s < 3 && !reduce ? 'slide7 6s var(--ease) infinite' : '';
+    $$('.mcard', el).forEach(c => { const on = c.dataset.m === 'LR' || c.dataset.m === 'NN';
+      c.style.opacity = s >= 3 && !on ? .3 : ''; c.style.borderColor = s >= 3 && on ? MCOL[c.dataset.m] : ''; });
+  },
+});
+
+divider({
+  cls: 'sec-res', no: '03', title: 'Part 3 · Results vs the paper',
+  eyebrow: 'Part 3 · Results',
+  titleHtml: `${split('Results')} <span class="grad-text">${split('vs the paper')}</span>`,
+  sub: 'Same four models, same two tests: how close does public data get?',
+  agenda: ['All 20 validation runs', 'Results vs the paper', 'Business impact', 'My contribution · NN+'],
+  notes: 'Part 3: results. My scores against the paper\'s, what they mean for a call centre, and whether a bigger network helps.',
+});
+
+/* ================= 7b · ALL 20 VALIDATION RUNS (holdout strip plot) ================= */
+const RM = ['LR', 'DT', 'SVM', 'NN', 'NN+'];
+const MNAME = { LR: 'logistic regression', DT: 'decision tree', SVM: 'support vector', NN: 'neural network', 'NN+': 'my extension' };
+const runStats = Object.fromEntries(RM.map(m => {
+  const rs = vruns.filter(r => r.model === m), mean = k => rs.reduce((a, r) => a + r[k], 0) / rs.length;
+  const sd = k => { const mu = mean(k); return Math.sqrt(rs.reduce((a, r) => a + (r[k] - mu) ** 2, 0) / (rs.length - 1)); };
+  return [m, { rs, auc: mean('auc'), alift: mean('alift'), sdAuc: sd('auc') }];
+}));
+const paperMin = Math.min(...paper.map(p => p.validation_auc)), paperMax = Math.max(...paper.map(p => p.validation_auc));
+slide({
+  cls: 's7b sec-res', part: 'Part 3 · Results', steps: 3, eyebrow: 'Results · all 20 validation runs',
+  title: `NN beats LR in ${nnVs('LR').nn_better_in_runs} of ${nnVs('LR').runs} splits. SVM swings`,
+  notes: `Each dot is one of the 20 random train/validation splits; the white line is the mean. AUC means: ${RM.map(m => `${m} ${auc(runStats[m].auc)}`).join(', ')}. Step 2: ALIFT, the area under the lift curve, tells the same story. Step 3: SVM is the unstable one, its AUC spread (SD ${fmt(runStats.SVM.sdAuc, 3)}) is about ${Math.round(runStats.SVM.sdAuc / runStats.NN.sdAuc)}× the neural network's (${fmt(runStats.NN.sdAuc, 3)}). The paper's validation AUCs (${auc(paperMin)}–${auc(paperMax)}) sit above the top of this chart.
+    If asked: NN vs LR is a tiny lead (+${nnVs('LR').nn_minus_model} AUC) but consistent: NN wins ${nnVs('LR').nn_better_in_runs} of ${nnVs('LR').runs} paired splits (Wilcoxon signed-rank p = ${nnVs('LR').wilcoxon_p}). Overfitting: scores are on held-out data, tuning happens inside the training set, and tuning kept picking small, regularised networks. Underfitting: every model stops near 0.75 and LR almost matches NN, so the limit is the features, not the models. Caveats: random splits mix time, so these scores are optimistic (NN drops to ${auc(find(res, 'model', 'NN').last_year_auc_mine)} on the 2010 rolling window), and the 20 splits share data, so the spread understates the true uncertainty.`,
+  build(b, el) {
+    const PW = 800, lo = .57, hi = .78, top = 80, H = 500, sy = v => top + H * (hi - v) / (hi - lo), slot = (PW - 90) / RM.length;
+    const panel = (key, title, sub, s0) => {
+      let g = `<text x="0" y="28" font-size="32" font-weight="600">${title}</text><text x="0" y="58" font-size="22" style="fill:var(--muted)">${sub}</text>`;
+      [.6, .65, .7, .75].forEach(v => { g += `<line x1="70" x2="${PW}" y1="${sy(v)}" y2="${sy(v)}" stroke="#18181c" stroke-width="1.5"/>
+          <text class="tick" x="56" y="${sy(v) + 8}" text-anchor="end">${v.toFixed(2)}</text>`; });
+      RM.forEach((m, i) => {
+        const cx = 90 + i * slot + slot / 2, st = runStats[m], col = MCOL[m], r = rng(7 + i);
+        st.rs.forEach((run, k) => {
+          g += `<circle data-s="${s0}" style="--d:${i * 120 + k * 18}ms" cx="${cx - 34 + r() * 52}" cy="${sy(run[key])}" r="9" fill="${col}" fill-opacity=".8" stroke="var(--bg)" stroke-width="2"/>`;
+        });
+        const my = sy(st[key]), ty = sy(Math.max(...st.rs.map(q => q[key]))) - 24;
+        g += `<line data-s="${s0}" style="--d:${700 + i * 120}ms" x1="${cx - 48}" x2="${cx + 28}" y1="${my}" y2="${my}" stroke="#fafafa" stroke-width="4" stroke-linecap="round"/>
+          <text data-s="${s0}" style="--d:${800 + i * 120}ms" x="${cx - 10}" y="${ty}" text-anchor="middle" font-size="26" font-weight="700">${auc(st[key])}</text>
+          <text x="${cx - 10}" y="${top + H + 46}" text-anchor="middle" font-size="32" font-weight="700" style="fill:${col}">${m}</text>
+          <text x="${cx - 10}" y="${top + H + 74}" text-anchor="middle" font-size="18" style="fill:var(--muted)">${MNAME[m]}</text>`;
+      });
+      return g;
+    };
+    b.append(html(`<div class="abs" style="left:0;top:-40px"><svg width="1664" height="680">
+        <g class="pv-auc dimmable" data-s="0">${panel('auc', 'AUC', 'ranking quality · 0.5 = random', 0)}
+          <g data-s="0" style="--d:1400ms"><path d="M${PW - 400} 32 l0 -20 m-8 8 l8 -8 l8 8" stroke="var(--paper)" stroke-width="3" fill="none"/>
+          <text x="${PW}" y="30" text-anchor="end" font-size="22" style="fill:var(--paper)">paper: ${auc(paperMin)}–${auc(paperMax)}, above this chart</text></g></g>
+        <g class="pv-alift dimmable" transform="translate(864 0)" data-s="1">${panel('alift', 'ALIFT', 'area under the lift curve · same story', 1)}</g></svg></div>`));
+    el.append(spot(2, `<div class="say">SVM is the unstable one</div>
+        <div style="display:flex;gap:120px;justify-content:center;margin-top:50px">
+          <div><div class="lbl">SVM · AUC spread</div><div class="num" style="font-size:130px;margin-top:12px;color:#f87171">±${fmt(runStats.SVM.sdAuc, 3)}</div></div>
+          <div><div class="lbl">NN · AUC spread</div><div class="num mine" style="font-size:130px;margin-top:12px">±${fmt(runStats.NN.sdAuc, 3)}</div></div></div>
+        <div class="sub" style="margin-top:30px">about <b style="color:var(--fg)">${Math.round(runStats.SVM.sdAuc / runStats.NN.sdAuc)}×</b> more variable across the same 20 splits</div>`));
+  },
+});
+
+/* ================= 8 · RESULTS VS PAPER ================= */
+slide({
+  cls: 's8 sec-res', part: 'Part 3 · Results', steps: 5, legend: true, eyebrow: 'Results vs the paper', title: "The ranking holds. The scores don't.",
+  notes: `Step 1: the paper's scores. Step 2: mine slide in. Every score is lower. Step 3: my neural network is still the best model in both tests, just like the paper's (validation ${auc(find(res, 'model', 'NN').validation_auc_mine)} vs ${auc(paperNN.validation_auc)}; last year ${auc(find(res, 'model', 'NN').last_year_auc_mine)} vs ${auc(paperNN.last_year_auc)}). Step 4: the gap is large in validation and much smaller on the last year, though the last-year tests cover different periods (2010 for me, 2012–13 for the paper). Step 5: the takeaway, centred.`,
+  build(b, el) {
+    const PW = 800, x0s = [0, 864], rowH = 108, top = 120;
+    const panel = (x0, key, title, sub) => {
+      const sx = v => x0 + 165 + (v - .5) / .5 * 470;
+      let g = `<text x="${x0}" y="30" font-size="32" font-weight="600">${title}</text><text x="${x0}" y="64" font-size="22" style="fill:var(--muted)">${sub}</text>
+        <text x="${x0 + PW - 10}" y="64" text-anchor="end" font-size="20" font-weight="600" letter-spacing="2" style="fill:var(--faint)">GAP</text>`;
+      [.5, .6, .7, .8, .9, 1].forEach(v => { g += `<line x1="${sx(v)}" x2="${sx(v)}" y1="${top - 30}" y2="${top + res.length * rowH - 50}" stroke="#18181c" stroke-width="1.5"/>
+          <text class="tick" x="${sx(v)}" y="${top + res.length * rowH - 10}" text-anchor="middle">${v.toFixed(1)}</text>`; });
+      res.forEach((r, i) => {
+        const y = top + i * rowH, m = r[`${key}_auc_mine`], p = r[`${key}_auc_paper`], mxp = sx(m);
+        let row = `<text x="${x0 + 84}" y="${y + 12}" text-anchor="end" font-size="34" font-weight="600" class="mlabel">${r.model}</text>`;
+        if (p != null) {
+          const pxp = sx(p);
+          row += `<line class="draw" pathLength="1" style="--d:200ms" x1="${pxp}" x2="${mxp}" y1="${y}" y2="${y}" stroke="#3a3a42" stroke-width="6" stroke-linecap="round" data-s="1"/>
+            <circle cx="${pxp}" cy="${y}" r="17" fill="var(--bg)" stroke="var(--paper)" stroke-width="5" data-s="0" style="--d:${i * 90}ms"/>
+            <text x="${pxp + 30}" y="${y + 11}" font-size="30" data-s="0" style="fill:var(--paper);--d:${i * 90}ms">${auc(p)}</text>
+            <text x="${x0 + PW - 10}" y="${y + 11}" text-anchor="end" font-size="32" font-weight="700" data-s="1" style="--d:900ms">${signed(m - p)}</text>`;
+        } else row += `<text x="${x0 + PW - 10}" y="${y + 11}" text-anchor="end" font-size="22" data-s="1" style="fill:var(--faint);--d:900ms">mine only</text>`;
+        row += `<g data-s="1"><circle class="mdot" cx="${mxp}" cy="${y}" r="17" fill="var(--mine)" stroke="var(--bg)" stroke-width="4" style="--dx:${(p != null ? sx(p) : mxp + 60) - mxp}px"/>
+            <text class="mval" x="${mxp - 30}" y="${y + 12}" text-anchor="end" font-size="34" font-weight="700">${auc(m)}</text></g>`;
+        g += `<g class="row dimmable r-${r.model.replace('+', 'p')}">${row}</g>`;
+      });
+      return `<g class="panel-${key} dimmable">${g}</g>`;
+    };
+    b.append(html(`<div class="abs zoom chart8" style="left:0;top:-36px;transform-origin:100% 50%"><svg width="1664" height="720">
+        ${panel(x0s[0], 'validation', 'Validation', '20 random splits · 2008–2009')}
+        ${panel(x0s[1], 'last_year', 'Last year', 'rolling window · 2010 vs paper’s 2012–13')}</svg></div>`));
+    const nn = find(res, 'model', 'NN');
+    const pair = (lbl, m, p, gap) => `<div><div class="lbl">${lbl}</div>
+        <div class="num" style="font-size:112px;margin-top:14px"><span class="mine">${auc(m)}</span> <span class="muted" style="font-size:52px;font-weight:500">vs</span> <span class="paperc">${auc(p)}</span></div>
+        <div class="sub">gap <b style="color:var(--fg)">${signed(gap)}</b></div></div>`;
+    el.append(spot(4, `<div class="say">Same winner as the paper: <span class="mine">NN</span></div>
+        <div style="display:flex;gap:120px;justify-content:center;margin-top:56px">
+          ${pair('Validation', nn.validation_auc_mine, nn.validation_auc_paper, nn.validation_auc_mine - nn.validation_auc_paper)}
+          ${pair('Last year', nn.last_year_auc_mine, nn.last_year_auc_paper, nn.last_year_auc_gap)}</div>
+        <div class="sub" style="margin-top:34px">The ranking holds · the scores are lower · last-year tests cover different years</div>`));
+  },
+  onStep(el, s) {
+    $$('.mdot', el).forEach(d => { d.style.transform = s >= 1 ? 'none' : 'translateX(var(--dx))'; });
+    $$('.row', el).forEach(r => r.classList.toggle('dim', s === 2 && !r.classList.contains('r-NN')));
+    $('.panel-validation', el).classList.toggle('dim', s >= 3);
+    $('.chart8', el).style.transform = s >= 3 ? 'translate(-30px, 18px) scale(1.1)' : '';
+  },
+});
+
+/* ================= 10 · BUSINESS IMPACT ================= */
+const nnReach = reachOf('NN (mine)'), rndReach = reachOf('Random calling');
+slide({
+  cls: 's10 sec-res', part: 'Part 3 · Results', steps: 3, legend: true, eyebrow: 'Business impact',
+  title: `Call half the list, reach ${Math.round(nnReach * 100)}% of buyers`,
+  notes: `On 2010, calling clients in the order my NN ranks them: half the list reaches ${pct(nnReach)} of buyers, against ${pct(rndReach, 0)} for random dialing. The paper reached ${Math.round(paperReach * 100)}% with richer data. Even with less data, the model makes each call clearly more productive. Step 3: the same idea as a call list. 50 clients, 6 buyers (illustrative); in random order the top half holds half the buyers, re-sorted by the model it holds two thirds. Real numbers: ${pct(rndReach, 0)} vs ${pct(nnReach)}, +${Math.round((nnReach / rndReach - 1) * 100)}% more buyers for the same calls.`,
+  build(b) {
+    const ox = 120, oy = 640, S = 600, X = v => ox + v * S, Y = v => oy - v * S;
+    const curve = lift.map(r => `${X(r.share_called).toFixed(1)},${Y(r.NN).toFixed(1)}`).join(' ');
+    const area = `M${X(0)} ${Y(0)} L${curve.replace(/ /g, ' L')} L${X(1)} ${Y(1)} Z`;
+    let g = '';
+    [0, .25, .5, .75, 1].forEach(v => { g += `<line x1="${X(0)}" x2="${X(1)}" y1="${Y(v)}" y2="${Y(v)}" stroke="#17171b" stroke-width="1.5"/>
+        <text class="tick" x="${ox - 18}" y="${Y(v) + 7}" text-anchor="end">${v * 100}%</text><text class="tick" x="${X(v)}" y="${oy + 40}" text-anchor="middle">${v * 100}%</text>`; });
+    g += `<text x="${X(.5)}" y="${oy + 84}" text-anchor="middle" font-size="24" style="fill:var(--muted)">Share of the list called, best scores first</text>
+      <text transform="translate(${ox - 92} ${Y(.5)}) rotate(-90)" text-anchor="middle" font-size="24" style="fill:var(--muted)">Share of buyers reached</text>
+      <line x1="${X(0)}" y1="${Y(0)}" x2="${X(1)}" y2="${Y(1)}" stroke="#52525b" stroke-width="3" stroke-dasharray="10 10"/>
+      <text x="${X(.78)}" y="${Y(.7)}" font-size="22" style="fill:var(--faint)" transform="rotate(-45 ${X(.78)} ${Y(.7)})">random dialing</text>
+      <path data-s="0" style="--d:600ms" d="${area}" fill="var(--mine)" opacity=".1"/>
+      <polyline class="draw" pathLength="1" data-s="0" style="--d:200ms" points="${curve}" fill="none" stroke="var(--mine)" stroke-width="6" stroke-linejoin="round"/>
+      <g data-s="1"><line x1="${X(.5)}" x2="${X(.5)}" y1="${Y(0)}" y2="${Y(.95)}" stroke="var(--fg)" stroke-width="2"/>
+        <circle cx="${X(.5)}" cy="${Y(rndReach)}" r="12" fill="#52525b" stroke="var(--bg)" stroke-width="4"/>
+        <circle cx="${X(.5)}" cy="${Y(nnReach)}" r="15" fill="var(--mine)" stroke="var(--bg)" stroke-width="4"/>
+        <circle cx="${X(.5)}" cy="${Y(paperReach)}" r="15" fill="var(--bg)" stroke="var(--paper)" stroke-width="5"/>
+        <text x="${X(.5) - 28}" y="${Y(paperReach) + 11}" text-anchor="end" font-size="32" font-weight="600" style="fill:var(--paper)">${Math.round(paperReach * 100)}%</text>
+        <text x="${X(.5) - 28}" y="${Y(nnReach) + 12}" text-anchor="end" font-size="38" font-weight="700" style="fill:var(--mine)">${Math.round(nnReach * 100)}%</text>
+        <text x="${X(.5) + 26}" y="${Y(rndReach) + 10}" font-size="30" font-weight="600" style="fill:var(--faint)">${Math.round(rndReach * 100)}%</text></g>`;
+    b.append(html(`<div class="abs" data-h="2" style="left:0;top:-40px"><svg width="820" height="740">${g}</svg></div>`));
+    b.append(html(`<div class="abs" data-s="1" data-h="2" style="--d:300ms;left:940px;top:0;right:0">
+        <div class="num mine" style="font-size:280px"><span data-count="${nnReach * 100}">0</span>%</div>
+        <div style="font-size:38px;line-height:1.3;margin-top:24px">of ${y10.year}’s buyers reached<br>by calling <b>half</b> the list</div>
+        <div style="display:flex;gap:56px;margin-top:56px">
+          <div><div class="num outline" style="font-size:96px;-webkit-text-stroke-width:2.5px">${Math.round(paperReach * 100)}%</div><div class="muted" style="font-size:24px;margin-top:10px">paper, richer data</div></div>
+          <div><div class="num" style="font-size:96px;color:#52525b">${Math.round(rndReach * 100)}%</div><div class="muted" style="font-size:24px;margin-top:10px">random dialing</div></div></div></div>`));
+    b.append(html(`<div class="abs" data-s="0" data-h="1" style="--d:900ms;left:940px;top:110px;right:0">
+        <div class="lbl">${y10.year} · clients called in the order my NN ranks them</div>
+        <div style="font-size:44px;font-weight:600;letter-spacing:-0.03em;line-height:1.2;margin-top:22px">The further the curve rises<br>above the diagonal, the fewer<br>calls are wasted</div></div>`));
+    // step 3: the call list re-sorts itself (same animation as the explainer video)
+    const N = 50, rowH = 13, top = 26, half = 25;
+    const bS = [0, 3, 7, 13, 29, 41], bR = [4, 11, 22, 30, 38, 47];   // illustrative: 6 buyers in 50 clients
+    const restS = [...Array(N).keys()].filter(i => !bS.includes(i)), restR = [...Array(N).keys()].filter(i => !bR.includes(i));
+    const sh = rng(5); restR.sort(() => sh() - .5);
+    const rowsD = [...bS.map((p, k) => ({ buyer: 1, s: p, r: bR[k] })), ...restS.map((p, k) => ({ buyer: 0, s: p, r: restR[k] }))];
+    const list = rowsD.map(o => `<rect class="crow" data-r="${o.r}" data-s0="${o.s}" x="20" y="${top}" height="${rowH - 3}" rx="3" width="${640 - o.s * 9}"
+        fill="${o.buyer ? '#4ade80' : '#3f3f46'}" style="transform:translateY(${o.r * rowH}px)"/>`).join('');
+    const gain = Math.round((nnReach / rndReach - 1) * 100);
+    b.append(html(`<div class="abs" data-s="2" style="left:0;top:-30px"><svg width="820" height="720">
+        <text class="ctag" x="20" y="10" font-size="24" style="fill:var(--muted)">call list in random order</text>
+        ${list}
+        <g class="chalf" style="opacity:0;transition:opacity .5s"><line x1="0" x2="760" y1="${top + half * rowH - 1.5}" y2="${top + half * rowH - 1.5}" stroke="#fafafa" stroke-width="3" stroke-dasharray="10 8"/>
+          <text x="760" y="${top + half * rowH - 14}" text-anchor="end" font-size="24" font-weight="700">call the top half ↑</text></g>
+        <text x="20" y="${top + N * rowH + 34}" font-size="20" style="fill:var(--faint)"><tspan style="fill:#4ade80">■</tspan> buyer · <tspan style="fill:#71717a">■</tspan> says no · 50 clients, illustrative</text></svg></div>`));
+    b.append(html(`<div class="abs" data-s="2" style="--d:200ms;left:940px;top:40px;right:0">
+        <div style="font-size:30px;font-weight:600">Buyers reached by calling half the list</div>
+        <div class="muted" style="margin-top:44px;font-size:28px">Random order</div>
+        <div style="display:flex;align-items:center;gap:22px;margin-top:12px"><div class="cbR" style="height:68px;border-radius:10px;background:#3f3f46;width:0;transition:width 1.2s var(--ease)"></div><b class="num" style="font-size:52px">${Math.round(rndReach * 100)}%</b></div>
+        <div style="margin-top:36px;font-size:28px;color:var(--mine)">Ranked by my NN</div>
+        <div style="display:flex;align-items:center;gap:22px;margin-top:12px"><div class="cbM" style="height:68px;border-radius:10px;background:var(--mine);width:0;transition:width 1.2s var(--ease) .3s"></div><b class="num mine" style="font-size:52px">${Math.round(nnReach * 100)}%</b></div>
+        <div class="card cgain" style="margin-top:52px;padding:20px 28px;font-size:31px;display:inline-block;white-space:nowrap;opacity:0;transition:opacity .6s .9s">
+          <b style="color:#4ade80">+${gain}% more buyers</b> <span class="muted">· same number of calls</span></div>
+        <div class="muted" style="font-size:22px;margin-top:16px">measured on ${y10.year}’s calls</div></div>`));
+  },
+  onStep(el, s) {
+    (el._sortT || []).forEach(clearTimeout); el._sortT = [];
+    const rows = $$('.crow', el), on = s >= 2, bw = 640;
+    const set = sorted => rows.forEach((r, i) => {
+      r.style.transition = sorted && !reduce ? `transform 1.6s var(--ease) ${i * 12}ms` : 'none';
+      r.style.transform = `translateY(${(sorted ? +r.dataset.s0 : +r.dataset.r) * 13}px)`;
+    });
+    const fin = v => { $('.chalf', el).style.opacity = v ? 1 : 0; $('.cgain', el).style.opacity = v ? 1 : 0;
+      $('.cbR', el).style.width = v ? `${bw * rndReach}px` : 0; $('.cbM', el).style.width = v ? `${bw * nnReach}px` : 0; };
+    set(false); fin(false); $('.ctag', el).textContent = 'call list in random order';
+    if (!on) return;
+    if (reduce) { set(true); fin(true); $('.ctag', el).textContent = 'call list ranked by my NN'; return; }
+    el._sortT.push(setTimeout(() => { set(true); $('.ctag', el).textContent = 'call list ranked by my NN'; }, 1100));
+    el._sortT.push(setTimeout(() => fin(true), 3000));
+  },
+});
+
+/* ================= 11 · MY CONTRIBUTION ================= */
+const val11 = c11.find(r => r.comparison.startsWith('Validation')), test11 = c11.find(r => r.comparison.startsWith('2010'));
+const worse = byRun.filter(r => r.difference < 0).length;
+slide({
+  cls: 's11 sec-res', part: 'Part 3 · Results', steps: 4, eyebrow: 'My contribution · NN+', title: "A bigger network didn't help",
+  notes: `NN+ extends the paper's network three ways. Step 2: over the same 20 splits it was worse in ${worse} of ${byRun.length} runs (${signed(val11.nn_plus_minus_nn, 4)} AUC, Wilcoxon p = ${val11.p_value}). Step 3: on 2010, ${signed(test11.nn_plus_minus_nn, 4)} with a 95% CI from ${signed(test11.ci_low, 3)} to ${signed(test11.ci_high, 3)}, which includes zero: no difference. Tuning mostly kept all features and a small network; the plain NN chose only 2 hidden nodes. Step 4: the limit is the data, not the model.`,
+  build(b, el) {
+    const ch = (c, o) => choices.find(r => r.choice === c && (String(r.option) === o || Number(r.option) === Number(o))).runs;
+    const tried = [['Drop redundant features', `kept <b>all</b> features in ${ch('Feature set', 'all')} / 20 runs`],
+      ['Deeper or wider networks', `picked the <b>small</b> 6-node layer ${ch('Hidden layers', '(6,)')} / 20`],
+      ['Weight decay', `strong decay chosen ${ch('Weight decay (alpha)', '10.0')} / 20`]];
+    b.append(html(`<div class="abs" style="left:0;top:0;width:500px">
+        <div class="lbl" data-s="0">What NN+ tried</div>
+        ${tried.map(([t, c], i) => `<div class="card" data-s="0" style="--d:${200 + i * 140}ms;padding:22px 26px;margin-top:18px">
+          <div style="font-size:30px;font-weight:600">${t}</div><div class="muted" style="font-size:22px;margin-top:6px">${c}</div></div>`).join('')}</div>`));
+    // slope chart, same 20 splits
+    const vals = byRun.flatMap(r => [r.nn_auc, r.nn_plus_auc]), lo = Math.min(...vals) - .002, hi = Math.max(...vals) + .002;
+    const H = 330, sy = v => 20 + (hi - v) / (hi - lo) * H, xa = 70, xb = 400;
+    let sl = `<text x="${xa}" y="${H + 70}" text-anchor="middle" font-size="28" font-weight="700" style="fill:var(--mine)">NN</text>
+      <text x="${xb}" y="${H + 70}" text-anchor="middle" font-size="28" font-weight="700" style="fill:var(--plus)">NN+</text>`;
+    byRun.forEach((r, i) => { const up = r.difference >= 0;
+      sl += `<line class="draw" pathLength="1" style="--d:${300 + i * 40}ms" x1="${xa}" y1="${sy(r.nn_auc)}" x2="${xb}" y2="${sy(r.nn_plus_auc)}" stroke="${up ? 'var(--fg)' : '#4b4b55'}" stroke-width="${up ? 3.5 : 2.5}"/>
+        <circle cx="${xa}" cy="${sy(r.nn_auc)}" r="6" fill="var(--mine)"/><circle cx="${xb}" cy="${sy(r.nn_plus_auc)}" r="6" fill="var(--plus)"/>`; });
+    b.append(html(`<div class="abs" data-s="1" style="left:582px;top:0;width:500px">
+        <div class="lbl">Validation · same 20 splits</div>
+        <div style="display:flex;align-items:baseline;gap:16px;margin-top:10px"><span class="num" style="font-size:110px">${worse}<span class="muted" style="font-size:60px"> / ${byRun.length}</span></span>
+          <span style="font-size:28px;line-height:1.2">runs <b>worse</b><br>than NN</span></div>
+        <svg width="480" height="${H + 90}" style="margin-top:6px">${sl}</svg>
+        <div class="muted" style="font-size:22px">${signed(val11.nn_plus_minus_nn)} AUC on average · p = ${val11.p_value}</div></div>`));
+    // CI chart, 2010
+    const cx = v => 30 + (v + .025) / .05 * 420;
+    const ci = `<line x1="${cx(0)}" x2="${cx(0)}" y1="58" y2="150" stroke="var(--fg)" stroke-width="2"/><text x="${cx(0)}" y="186" text-anchor="middle" class="tick">0 = no difference</text>
+      <line x1="${cx(test11.ci_low)}" x2="${cx(test11.ci_high)}" y1="80" y2="80" stroke="#52525b" stroke-width="14" stroke-linecap="round"/>
+      <circle cx="${cx(test11.nn_plus_minus_nn)}" cy="80" r="15" fill="var(--plus)" stroke="var(--bg)" stroke-width="4"/>
+      <text x="${cx(test11.nn_plus_minus_nn)}" y="44" text-anchor="middle" font-size="32" font-weight="700">${signed(test11.nn_plus_minus_nn)}</text>
+      <text x="${cx(test11.ci_low)}" y="128" text-anchor="middle" font-size="20" style="fill:var(--muted)">${signed(test11.ci_low)}</text>
+      <text x="${cx(test11.ci_high)}" y="128" text-anchor="middle" font-size="20" style="fill:var(--muted)">${signed(test11.ci_high)}</text>`;
+    b.append(html(`<div class="abs" data-s="2" style="left:1164px;top:0;right:0">
+        <div class="lbl">Last year · ${y10.year}</div>
+        <div style="font-size:64px;font-weight:600;letter-spacing:-0.03em;margin-top:18px;line-height:1">No difference</div>
+        <div class="muted" style="font-size:22px;margin:12px 0 40px">NN+ minus NN · 95% confidence interval includes 0</div>
+        <svg width="480" height="200">${ci}</svg></div>`));
+    el.append(spot(3, `<div class="say" style="font-size:112px;letter-spacing:-0.045em;line-height:1.02">The limit is <span class="mine">the data</span>,<br>not the model</div>
+        <div style="display:flex;gap:22px;justify-content:center;margin-top:54px">
+          <span class="chip" style="font-size:30px;padding:16px 30px"><b>${worse} / ${byRun.length}</b> runs worse with NN+</span>
+          <span class="chip" style="font-size:30px;padding:16px 30px"><b>${y10.year}</b> confidence interval includes 0</span></div>`));
+  },
+});
+
+/* ================= PART 4 · CHALLENGES ================= */
+divider({
+  cls: 'sec-ch', no: '04', title: 'Part 4 · Challenges',
+  eyebrow: 'Part 4 · Challenges',
+  titleHtml: `${split('What got')} <span class="grad-text">${split('in the way')}</span>`,
+  sub: 'Missing data I could not get, and a computer that could not keep up',
+  agenda: ['The missing features', 'The crash'],
+  notes: 'Part 4: challenges. Two problems: the features the paper had and I did not, and the compute cost of the full run.',
+});
+
+/* ================= 9 · WHY THE GAP ================= */
+slide({
+  cls: 's9 sec-ch', part: 'Part 4 · Challenges', steps: 3, legend: true, eyebrow: 'Challenge 1 · missing features', title: "The paper had data we don't",
+  notes: `The paper's own feature-selection table shows where its accuracy came from. Step 2: the rate the bank itself offered on the deposit (nat.avg.rate, suited.rate, dif.best.rate.avg: internal pricing, not Euribor) alone (${auc(fsteps[0].paper_auc_after_adding)}) already beat my best model (${auc(myBest.validation_auc_mine)}). Step 3: the bank's private client profile added ${signed(find(fsteps, 'feature_group', 'Bank profiling indicators').auc_gain)} in one step. Most of these features were never made public.`,
+  build(b) {
+    const W = 1664, x = i => 110 + i * 206, lo = .74, hi = .945, top = 40, bot = 520, sy = v => bot - (v - lo) / (hi - lo) * (bot - top);
+    const pts = fsteps.map((s, i) => [x(i), sy(s.paper_auc_after_adding)]);
+    const pathTo = (a, z) => { let d = `M${pts[a][0]} ${pts[a][1]}`; for (let i = a + 1; i <= z; i++) d += ` H${pts[i][0]} V${pts[i][1]}`; return d; };
+    const jump = fsteps.findIndex(s => s.feature_group === 'Bank profiling indicators');
+    let g = '';
+    [.75, .8, .85, .9].forEach(v => { g += `<line x1="40" x2="${W}" y1="${sy(v)}" y2="${sy(v)}" stroke="#17171b" stroke-width="1.5"/><text class="tick" x="0" y="${sy(v) + 7}">${v.toFixed(2)}</text>`; });
+    const mb = myBest.validation_auc_mine;
+    g += `<g data-s="0"><line x1="40" x2="${W}" y1="${sy(mb)}" y2="${sy(mb)}" stroke="var(--mine)" stroke-width="4"/>
+        <text x="${W}" y="${sy(mb) + 44}" text-anchor="end" font-size="30" font-weight="700" style="fill:var(--mine)">My best model · ${auc(mb)}</text></g>`;
+    g += `<path class="draw" pathLength="1" data-s="1" d="${pathTo(0, jump - 1)}" fill="none" stroke="var(--paper)" stroke-width="4"/>
+        <path class="draw" pathLength="1" data-s="2" d="${pathTo(jump - 1, fsteps.length - 1)}" fill="none" stroke="var(--paper)" stroke-width="4"/>`;
+    fsteps.forEach((s, i) => {
+      const st = i < jump ? 1 : 2, big = i === jump;
+      g += `<g data-s="${st}" style="--d:${st === 1 ? 300 + i * 160 : 900}ms">
+          <circle cx="${pts[i][0]}" cy="${pts[i][1]}" r="${big ? 16 : 12}" fill="var(--bg)" stroke="var(--paper)" stroke-width="${big ? 6 : 4.5}"/>
+          <text x="${pts[i][0]}" y="${pts[i][1] - 28}" text-anchor="middle" font-size="${big ? 40 : 28}" font-weight="${big ? 700 : 500}" style="fill:var(--paper)">${auc(s.paper_auc_after_adding)}</text></g>`;
+    });
+    const avail = { no: ['✕', 'not public', 'var(--faint)'], partial: ['◐', 'partly public', 'var(--muted)'], yes: ['✓', 'public', 'var(--mine)'] };
+    const labels = fsteps.map((s, i) => { const [ic, t, c] = avail[s.in_public_data];
+      return `<div class="abs" data-s="${i < jump ? 1 : 2}" style="--d:${i < jump ? 300 + i * 160 : 900}ms;left:${x(i) - 100}px;width:200px;top:${bot + 34}px;text-align:center">
+        <div style="font-size:21px;line-height:1.2;color:var(--fg);height:52px">${s.feature_group.replace(' indicators', '').replace('Client-bank relationship', 'Client–bank relationship')}</div>
+        <div style="font-size:19px;color:${c};margin-top:8px;font-weight:600">${ic} ${t}</div></div>`; }).join('');
+    const j = fsteps[jump];
+    b.append(html(`<div class="abs zoom chart9" style="left:0;right:0;top:-20px;bottom:0;transform-origin:${(x(jump) / W * 100).toFixed(0)}% 35%">
+        <div class="abs" style="left:40px;top:-18px;font-size:22px;color:var(--muted)">Paper’s AUC as each feature group was added</div>
+        <svg width="${W}" height="${bot + 20}">${g}</svg>${labels}
+        <div class="abs card" data-s="1" data-h="2" style="--d:900ms;left:${x(0) + 40}px;top:${sy(fsteps[0].paper_auc_after_adding) - 250}px;padding:16px 24px;font-size:26px">
+          The bank’s <b>offered deposit rate</b> alone: <b>${auc(fsteps[0].paper_auc_after_adding)}</b>, already above <b class="mine">my best</b><div class="muted" style="font-size:20px;margin-top:6px">its own pricing vs other banks · not Euribor, which is public</div></div>
+        <div class="abs card beam" data-s="2" style="--d:1200ms;left:${x(jump) - 620}px;top:${sy(.885) - 30}px;padding:20px 28px;display:flex;align-items:center;gap:22px">
+          <div class="num" style="font-size:84px">${signed(j.auc_gain)}</div><div style="font-size:26px;line-height:1.3">the bank’s private<br>client profile</div></div>
+      </div>`));
+  },
+  onStep(el, s) { $('.chart9', el).style.transform = s >= 2 ? 'scale(1.025)' : ''; },
+});
+
+/* ================= CHALLENGE 2 · THE CRASH ================= */
+slide({
+  cls: 'scrash sec-ch', part: 'Part 4 · Challenges', steps: 2, eyebrow: 'Challenge 2 · compute',
+  title: 'The full run crashed my computer',
+  notes: 'Step 1: the video waits on its first frame. Step 2: it plays with sound. Recorded during the full run: the CPU maxed out at 100%, then the screen went black. The full pipeline (20 validation splits × 4 models, plus a rolling window that refits each model hundreds of times) takes about 100 minutes. Lesson: estimate the time and load before every long run, and use a GPU or cloud machine next time.',
+  build(b) {
+    b.append(html(`<div class="abs vframe" data-s="0" style="left:0;top:-30px;width:392px;height:706px">
+        <video src="assets/computer_crash.mp4#t=0.1" playsinline preload="auto"></video>
+        <div class="kcap"></div>
+        <div class="vplay" data-h="1"><svg viewBox="0 0 24 24" width="54" height="54"><path d="M8 5v14l11-7z" fill="#fff"/></svg><span>next to play</span></div></div>`));
+    b.append(html(`<div class="abs" data-s="0" style="--d:300ms;left:500px;top:-30px;right:0">
+        <div class="rec">REC · during the full run</div>
+        <div class="num" style="font-size:250px;color:#f87171;margin-top:18px">100%</div>
+        <div style="font-size:40px;margin-top:26px;line-height:1.3">CPU maxed out during training<br><span class="muted" style="font-size:30px">then the screen went black</span></div>
+        <div style="display:flex;flex-wrap:wrap;gap:16px;margin-top:52px">
+          <span class="chip" style="font-size:26px;padding:14px 26px"><b>≈ 100 min</b> per full run</span>
+          <span class="chip" style="font-size:26px;padding:14px 26px"><b>${UPDATES}</b> refits per model in the rolling window</span>
+          <span class="chip" style="font-size:26px;padding:14px 26px;border-color:rgba(248,113,113,.45)"><b style="color:#fca5a5">Next time</b> GPU or cloud machine</span></div></div>`));
+  },
+  // step 1: paused on the first frame · step 2: plays once, with its sound and karaoke captions
+  onStep(el, s) {
+    const v = $('video', el); if (!v) return;
+    if (!v.dataset.kara) {
+      v.dataset.kara = 1;
+      const box = $('.kcap', el), CAP = window.CRASH_CAPTIONS || [], HOT = /^(100%|cpu|30|minutes|usable|couldn't|handle|it)$/i;
+      let shown = -1, raf;
+      const render = () => {
+        const t = v.currentTime, k = CAP.findIndex(c => t >= c.words[0][1] && t < c.words[c.words.length - 1][2]);
+        if (k !== shown) {
+          shown = k; box.classList.remove('pop');
+          box.innerHTML = k < 0 ? '' : CAP[k].words.map(([w]) => `<span class="kw${HOT.test(w) ? ' hotw' : ''}">${w}</span>`).join(' ') + (CAP[k].emoji ? `<span class="ke">${CAP[k].emoji}</span>` : '');
+          void box.offsetWidth; k >= 0 && box.classList.add('pop');
+        }
+        if (k >= 0) $$('.kw', box).forEach((n, j) => { const [, a, b] = CAP[k].words[j]; const on = t >= a && t < b; n.classList.toggle('cur', on); n.classList.toggle('hot', on && n.classList.contains('hotw')); });
+      };
+      const loop = () => { render(); if (!v.paused && !v.ended) raf = requestAnimationFrame(loop); };
+      v.addEventListener('play', () => { cancelAnimationFrame(raf); loop(); });
+      v.addEventListener('seeked', render);
+      v.addEventListener('ended', () => { shown = -1; box.innerHTML = ''; });
+    }
+    if (s >= 1 && !reduce) { v.currentTime = 0; v.muted = false; v.play().catch(() => { v.muted = true; v.play().catch(() => {}); }); }
+    else { v.pause(); v.currentTime = 0.1; }
+  },
+  onLeave(el) { const v = $('video', el); if (v) { v.pause(); v.currentTime = 0.1; } },
+});
+
+/* ================= PART 5 · CONCLUSION ================= */
+divider({
+  cls: 'sec-end', no: '05', title: 'Part 5 · Conclusion',
+  eyebrow: 'Part 5 · Conclusion',
+  titleHtml: `${split('So, can we')} <span class="grad-text">${split('beat the paper?')}</span>`,
+  sub: 'What I reproduced, what I could not, and what comes next',
+  agenda: ['The answer', 'Thank you'],
+  notes: 'Part 5: conclusion. Back to the question from part 2.',
+});
+
+/* ================= 12 · THE ANSWER ================= */
+slide({
+  cls: 's12 sec-end', steps: 2, bare: true, title: 'No. Better data beats a bigger model',
+  notes: `Back to the opening question. No: with public data my best model reaches ${auc(myBest.validation_auc_mine)} AUC against the paper's ${auc(paperNN.validation_auc)}, and ${Math.round(nnReach * 100)}% reach against ${Math.round(paperReach * 100)}%. But the method reproduces: the neural network is the best model in both tests, like the paper. The paper's edge was its private bank data. Step 2: what was reproduced, where the gap comes from, and what I would do next.`,
+  build(_, el) {
+    el.append(html(`<div class="abs" style="left:140px;right:140px;top:120px;text-align:center">
+        <div class="eyebrow" data-s="0" style="justify-content:center"><span class="n">${String(slides.length + 1).padStart(2, '0')}</span>Part 5 · The answer</div>
+        <div data-s="0" style="--d:200ms;font-size:40px;color:var(--muted);margin-top:26px">Can we beat the paper with public data?</div>
+        <h2 class="vis" data-split style="font-size:250px;font-weight:700;letter-spacing:-0.06em;line-height:.95;margin-top:10px;view-transition-name:title">${split('No.')}</h2>
+        <div data-s="0" style="--d:700ms;font-size:62px;font-weight:600;letter-spacing:-0.035em;margin-top:18px">Better data beats <span class="grad-text">a bigger model</span></div></div>`));
+    const cards = [['✓', 'Reproduced', `<b class="mine">NN</b> is the best model in both tests, just like the paper`],
+      ['◐', 'The gap', `<b class="mine">${auc(myBest.validation_auc_mine)}</b> vs <b class="paperc">${auc(paperNN.validation_auc)}</b> AUC · <b class="mine">${Math.round(nnReach * 100)}%</b> vs <b class="paperc">${Math.round(paperReach * 100)}%</b> reach: the paper’s private bank data`],
+      ['→', 'Next', 'Get more client data · retrain as the economy changes · try other models']];
+    el.append(html(`<div class="abs" style="left:140px;right:140px;top:700px;display:grid;grid-template-columns:repeat(3,1fr);gap:30px">
+        ${cards.map(([ic, h, t], i) => `<div class="glass" data-s="1" style="--d:${i * 140}ms">
+          <div style="display:flex;align-items:center;gap:16px"><span class="mine" style="font-size:34px;font-weight:700">${ic}</span><span style="font-size:34px;font-weight:600">${h}</span></div>
+          <div style="font-size:26px;color:#d4d4d8;line-height:1.45;margin-top:14px">${t}</div></div>`).join('')}</div>`));
+    el.append(html(`<div class="foot"><span><span class="part">Part 5 · Conclusion</span>Bruno Rocha Teixeira · DS301 Machine Learning</span><span class="pg">${String(slides.length + 1).padStart(2, '0')} / ${N}</span></div>`));
+  },
+});
+
+/* ================= 13 · THANK YOU ================= */
+let outro;
+const ICON = {
+  github: '<path d="M8 6l-6 6 6 6M16 6l6 6-6 6M13.5 4l-3 16"/>',
+  instagram: '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.3" cy="6.7" r=".6" fill="currentColor"/>',
+  linkedin: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 10.5V16M8 7.6v.01M11.5 16v-5.5M11.5 13c0-1.6 1-2.6 2.4-2.6s2.1 1 2.1 2.6V16"/>',
+};
+slide({
+  cls: 's13 sec-end', bare: true, title: 'Thank you · Questions?',
+  notes: 'Thank you. Questions? The QR code opens my LinkedIn; the code and full results are on GitHub.',
+  build(_, el) {
+    el.append(html('<div class="wash" style="background:radial-gradient(ellipse 70% 50% at 50% -12%, rgba(124,108,255,.32), transparent 70%),radial-gradient(ellipse 45% 30% at 50% -8%, rgba(34,211,238,.25), transparent 70%)"></div>'));
+    el.append(html(`<div class="abs portrait" data-s="0" style="--d:100ms;left:150px;top:150px;width:600px;height:750px"><img src="assets/me-portrait.jpg" alt="Bruno Rocha Teixeira"></div>`));
+    const rows = [
+      ME.github && ['github', 'GitHub', `github.com/${ME.github}`, `https://github.com/${ME.github}`],
+      ...ME.instagram.map(h => ['instagram', 'Instagram', `@${h}`, `https://www.instagram.com/${h}/`]),
+      ME.linkedin && ['linkedin', 'LinkedIn', `linkedin.com/in/${ME.linkedin}`, `https://www.linkedin.com/in/${ME.linkedin}/`],
+    ].filter(Boolean);
+    el.append(html(`<div class="abs" style="left:850px;right:150px;top:170px">
+        <h2 class="vis" data-split style="font-size:150px;font-weight:600;letter-spacing:-0.055em;line-height:.95;view-transition-name:title">${split('Thank')} <span class="grad-text">${split('you')}</span></h2>
+        <div data-s="0" style="--d:500ms;font-size:54px;color:var(--muted);margin-top:22px;letter-spacing:-0.02em">Questions?</div>
+        <div data-s="0" style="--d:650ms;font-size:30px;font-weight:600;margin-top:44px">Bruno Rocha Teixeira <span class="muted" style="font-weight:400;font-size:24px">· DS301 · Professor Padideh Sani</span></div>
+      </div>`));
+    el.append(html(`<div class="abs" style="left:850px;top:540px;display:flex;flex-direction:column;gap:18px">
+        ${rows.map(([k, label, text, href], i) => `<a class="social" data-s="0" style="--d:${800 + i * 120}ms" href="${href}" target="_blank" rel="noopener">
+          <span class="ic"><svg viewBox="0 0 24 24">${ICON[k]}</svg></span><span><small>${label}</small>${text}</span></a>`).join('')}</div>`));
+    el.append(html(`<a class="abs glass" data-s="0" href="https://www.linkedin.com/in/${ME.linkedin}/" target="_blank" rel="noopener"
+        style="--d:1100ms;right:150px;top:540px;padding:22px 22px 18px;text-align:center;border-radius:28px">
+        <img src="assets/linkedin-qr.svg" alt="QR code to my LinkedIn" style="display:block;width:250px;height:250px;border-radius:14px">
+        <div style="font-size:21px;margin-top:14px;color:var(--fg);font-weight:600">Scan to connect</div>
+        <div style="font-size:17px;color:var(--muted)">LinkedIn</div></a>`));
+    outro = new AsciiField(el, { center: [0, .68], radius: [1.25, .5], colors: ['#14104d', '#5b4fe0', '#22d3ee', '#f5fdff'], density: .7 });
+  },
+  onEnter() { outro.start(); }, onLeave() { outro.stop(); },
+});
+
+/* keyframes that need values from JS */
+const zW = 1664 * rolling.contacts / (WINDOW + rolling.contacts);
+document.head.append(html(`<style>@keyframes slide7 { 0%, 8% { transform: translateX(0); } 88%, 100% { transform: translateX(${zW - 24}px); } }</style>`));
+
+/* ================= mount ================= */
+const stage = $('#stage');
+slides.forEach(s => stage.append(s.el));
+function fit() {
+  const k = Math.min(innerWidth / 1920, innerHeight / 1080);
+  stage.style.transform = `translate(-50%, -50%) scale(${k})`;
+}
+addEventListener('resize', fit); fit();
+
+/* ================= count-up (reference pattern 13) ================= */
+function tick(el, to) {
+  const d = +(el.dataset.dec || 0), t0 = performance.now(), dur = 1600;
+  if (reduce) { el.textContent = fmt(to, d); return; }
+  const step = now => { const p = Math.min(1, (now - t0) / dur), e = p === 1 ? 1 : 1 - Math.pow(2, -10 * p);
+    el.textContent = fmt(to * e, d); if (p < 1 && el.dataset.run === String(t0)) requestAnimationFrame(step); };
+  el.dataset.run = String(t0); requestAnimationFrame(step);
+}
+
+/* ================= navigation ================= */
+let cur = -1, step = 0;
+function apply(i, s) {
+  const sl = slides[i], el = sl.el;
+  for (let k = 0; k < 6; k++) el.classList.toggle('at' + k, s >= k);
+  const nodes = $$('[data-s], [data-h]', el);
+  // does anything leave on this step? then arrivals wait for it to clear
+  const leaving = nodes.some(n => {
+    const on = n.dataset.s === undefined || s >= +n.dataset.s;
+    const gone = n.dataset.h !== undefined && s >= +n.dataset.h;
+    return n.classList.contains('vis') && !n.classList.contains('gone') && (!on || gone);
+  });
+  el.style.setProperty('--x', leaving ? '300ms' : '0ms');
+  nodes.forEach(n => {
+    const on = n.dataset.s === undefined || s >= +n.dataset.s;
+    const gone = n.dataset.h !== undefined && s >= +n.dataset.h;
+    const wasVis = n.classList.contains('vis') && !n.classList.contains('gone');
+    n.classList.toggle('vis', on); n.classList.toggle('gone', gone);
+    if (on && !gone && !wasVis) {
+      const wait = (parseFloat(getComputedStyle(n).getPropertyValue('--d')) || 0) + (leaving ? 300 : 0);
+      $$('[data-count]', n).forEach(c => { c.textContent = fmt(0, +(c.dataset.dec || 0)); setTimeout(() => tick(c, +c.dataset.count), wait); });
+    }
+    if ((!on || gone) && wasVis) setTimeout(() => {
+      if (!n.classList.contains('vis') || n.classList.contains('gone'))
+        $$('[data-count]', n).forEach(c => { c.dataset.run = ''; c.textContent = '0'; });
+    }, 320);
+  });
+  sl.onStep && sl.onStep(el, s);
+  $('#count').textContent = `${i + 1} / ${N}`;
+  $('#progress').style.width = `${(i + (s + 1) / sl.steps) / N * 100}%`;
+  $('#notes').innerHTML = `<b>Slide ${i + 1} · step ${s + 1} of ${sl.steps}</b>${sl.notes || ''}`;
+  history.replaceState(null, '', `#/${i + 1}/${s + 1}`);
+  document.dispatchEvent(new CustomEvent('deckstep', { detail: { i, s } }));
+}
+function show(i, s, dir) {
+  if (i === cur) { step = s; apply(i, s); return; }
+  document.documentElement.dataset.dir = dir;
+  const swap = () => {
+    if (cur >= 0) { const o = slides[cur]; o.el.classList.remove('active', 'enter'); o.onLeave && o.onLeave(o.el); }
+    const n = slides[i];
+    // reset reveals so the new slide builds in
+    $$('[data-s], [data-h]', n.el).forEach(x => x.classList.remove('vis', 'gone'));
+    n.el.classList.add('active'); cur = i; step = s;
+    if (n.onStep) n.onStep(n.el, -1);
+    n.onEnter && n.onEnter(n.el);
+  };
+  const reveal = () => requestAnimationFrame(() => requestAnimationFrame(() => apply(i, s)));
+  if (document.startViewTransition && !reduce && cur >= 0) {
+    document.startViewTransition(() => { swap(); }).ready.then(reveal, reveal);
+  } else { swap(); if (cur >= 0 && !reduce) slides[i].el.classList.add('enter'); reveal(); }
+}
+const next = () => step < slides[cur].steps - 1 ? show(cur, step + 1, 'fwd') : cur < N - 1 && show(cur + 1, 0, 'fwd');
+const prev = () => step > 0 ? show(cur, step - 1, 'back') : cur > 0 && show(cur - 1, slides[cur - 1].steps - 1, 'back');
+
+addEventListener('keydown', e => {
+  if (e.altKey || e.ctrlKey || e.metaKey) return;
+  const k = e.key;
+  if (menu.classList.contains('on')) {
+    const items = $$('button', menu), at = items.indexOf(document.activeElement);
+    if (k === 'Escape' || k === 'g' || k === 'G') { e.preventDefault(); toggleMenu(false); }
+    else if (k === 'ArrowDown' || k === 'ArrowRight') { e.preventDefault(); items[Math.min(items.length - 1, at + 1)].focus(); }
+    else if (k === 'ArrowUp' || k === 'ArrowLeft') { e.preventDefault(); items[Math.max(0, at - 1)].focus(); }
+    else if (k === 'Enter' || k === ' ') { e.preventDefault(); if (at >= 0) items[at].click(); }
+    return;
+  }
+  if (k === 'g' || k === 'G') { e.preventDefault(); toggleMenu(true); return; }
+  if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(k)) { e.preventDefault(); next(); }
+  else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(k)) { e.preventDefault(); prev(); }
+  else if (k === 'Home') show(0, 0, 'back');
+  else if (k === 'End') show(N - 1, slides[N - 1].steps - 1, 'fwd');
+  else if (k === 'f' || k === 'F') toggleFs();
+  else if (k === 's' || k === 'S') $('#notes').classList.toggle('on');
+  else if (k === 'b' || k === 'B' || k === '.') $('#blackout').classList.toggle('on');
+});
+const menu = $('#menu'), countBtn = $('#count');
+const plain = t => { const d = document.createElement('div'); d.innerHTML = t || ''; return d.textContent.trim(); };
+menu.innerHTML = slides.map((sl, i) => `<button role="menuitem" data-i="${i}"><span class="k">Slide ${i + 1}</span><span>${plain(sl.title)}</span></button>`).join('');
+function toggleMenu(open = !menu.classList.contains('on')) {
+  menu.classList.toggle('on', open); countBtn.setAttribute('aria-expanded', open);
+  if (open) {
+    $$('button', menu).forEach(b => b.classList.toggle('cur', +b.dataset.i === cur));
+    const c = $('button.cur', menu); c && c.scrollIntoView({ block: 'nearest' }); c && c.focus({ preventScroll: true });
+  }
+}
+menu.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; toggleMenu(false); const i = +b.dataset.i; show(i, 0, i < cur ? 'back' : 'fwd'); });
+countBtn.onclick = e => { e.stopPropagation(); toggleMenu(); };
+addEventListener('click', e => { if (menu.classList.contains('on') && !menu.contains(e.target)) toggleMenu(false); });
+$('#restartBtn').onclick = () => { toggleMenu(false); show(0, 0, 'back'); };
+function toggleFs() { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}); }
+$('#nextBtn').onclick = next; $('#prevBtn').onclick = prev; $('#fsBtn').onclick = toggleFs;
+$('#notesBtn').onclick = () => $('#notes').classList.toggle('on');
+
+// touch swipe
+let sx0 = null;
+addEventListener('pointerdown', e => { if (e.pointerType === 'touch') sx0 = e.clientX; });
+addEventListener('pointerup', e => { if (sx0 === null) return; const dx = e.clientX - sx0; sx0 = null; if (Math.abs(dx) > 50) (dx < 0 ? next : prev)(); });
+
+// hide controls while idle
+let idleT;
+const wake = () => { document.body.classList.remove('idle'); clearTimeout(idleT);
+  idleT = setTimeout(() => { if (!menu.classList.contains('on')) document.body.classList.add('idle'); }, 2600); };
+addEventListener('pointermove', wake); wake();
+
+/* ================= guided audio mode: narration plays each step, then moves on ================= */
+if (window.GUIDED && window.NARRATION) {
+  const NAR = window.NARRATION, audio = new Audio();
+  const mins = Math.round(Object.values(NAR).reduce((a, n) => a + (n.seconds || 0), 0) / 60 + 0.6);
+  const PLAY = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>', PAUSE = '<svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>';
+  document.body.append(html(`<div id="guide"><button id="gPlay" title="Play / pause (P)">${PLAY}</button><div id="gCap"></div></div>`));
+  const startCard = html(`<div id="gStart"><div class="gcard"><div class="k">Guided presentation</div>
+      <h3>Narrated walkthrough · about ${mins} min</h3><p>Bruno Rocha Teixeira · DS301 Machine Learning</p>
+      <button>▶ Start</button><p>P pause · C captions · ← → skip · F fullscreen</p></div></div>`);
+  document.body.append(startCard);
+  let playing = false, timer, cap = '';
+  const key = () => `${cur + 1}/${step + 1}`, vid = () => $('.slide.active video');
+  const atEnd = () => cur === N - 1 && step === slides[cur].steps - 1;
+  function advance() {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (!playing) return;
+      const v = vid();
+      if (v && !v.paused && !v.ended) { v.addEventListener('ended', advance, { once: true }); return; }   // let the video finish
+      if (atEnd()) { setPlaying(false); return; }
+      next();
+    }, 700);
+  }
+  function playStep() {
+    clearTimeout(timer); audio.pause();
+    const n = NAR[key()];
+    $('#gCap').textContent = playing && n ? n.text : '';
+    if (!playing) return;
+    if (n && n.src) { audio.src = n.src; audio.play().catch(() => setPlaying(false)); }
+    else advance();
+  }
+  function setPlaying(on) {
+    playing = on; $('#gPlay').innerHTML = on ? PAUSE : PLAY;
+    const v = vid();
+    if (!on) { clearTimeout(timer); audio.pause(); v && v.pause(); return; }
+    const n = NAR[key()];
+    if (n && n.src && audio.src.endsWith(n.src) && audio.currentTime > 0 && !audio.ended) { audio.play(); $('#gCap').textContent = n.text; }
+    else if (v && v.currentTime > 0.2 && !v.ended) { v.play(); advance(); }
+    else playStep();
+  }
+  audio.onended = advance;
+  document.addEventListener('deckstep', playStep);
+  $('#gPlay').onclick = e => { e.stopPropagation(); setPlaying(!playing); };
+  startCard.querySelector('button').onclick = () => { startCard.remove(); setPlaying(true); };
+  addEventListener('keydown', e => {
+    if (e.key === 'p' || e.key === 'P' || e.key === 'k' || e.key === 'K') { if (startCard.isConnected) startCard.remove(); setPlaying(!playing); }
+    else if (e.key === 'c' || e.key === 'C') document.body.classList.toggle('nocap');
+  });
+}
+
+// start from the URL (#/slide/step) so a reload keeps your place
+const m = location.hash.match(/#\/(\d+)(?:\/(\d+))?/);
+const i0 = m ? Math.min(N, Math.max(1, +m[1])) - 1 : 0;
+const s0 = m && m[2] ? Math.min(slides[i0].steps, Math.max(1, +m[2])) - 1 : 0;
+show(i0, s0, 'fwd');
+})();
+</script>
+</body>
+</html>

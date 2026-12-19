@@ -7,3 +7,16 @@ __pycache__/
 .ipynb_checkpoints/
 .claude/
 .pytest_cache/
+
+# Guided (narrated) version of the deck: kept local
+/presentation/guided.html
+/presentation/narration.js
+/presentation/narration.json
+/presentation/build_guided.py
+/presentation/audio/
+
+# Explainer video (NN and LR): kept local
+/presentation/explainer/
+
+# Design references for the deck: kept local
+/presentation/resources/

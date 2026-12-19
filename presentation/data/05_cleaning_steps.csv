@@ -1,0 +1,7 @@
+step,change,reason,rows_after,features_after
+1,Drop exact duplicate rows,Copies add no information,41176,20
+2,Drop duration,Known only after the call ends: leaks the outcome,41176,19
+3,pdays to was_contacted_before (0/1),"999 is a code for never contacted, not a number",41176,19
+4,default to default_unknown (0/1),Only 3 clients said yes; the signal is not answering,41176,19
+5,campaign to log(1 + campaign),Heavily skewed: skewness 4.76 to 1.35,41176,19
+6,y to 1/0,Models need a numeric target,41176,19

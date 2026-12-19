@@ -1,0 +1,20 @@
+signal,group,contacts,rate
+Previous campaign outcome,success,1373,0.6511
+Previous campaign outcome,failure,4252,0.1423
+Previous campaign outcome,nonexistent,35563,0.0883
+Contact type,cellular,26144,0.1474
+Contact type,telephone,15044,0.0523
+Age group,17-25,1666,0.2095
+Age group,26-30,5717,0.1356
+Age group,31-40,16385,0.0975
+Age group,41-50,10240,0.0817
+Age group,51-60,6270,0.1065
+Age group,61+,910,0.4549
+Calls in this campaign,1,17642,0.1304
+Calls in this campaign,2,10570,0.1146
+Calls in this campaign,3,5341,0.1075
+Calls in this campaign,4,2651,0.0939
+Calls in this campaign,5-6,2578,0.0756
+Calls in this campaign,7+,2406,0.0461
+Contacted before,never,39673,0.0926
+Contacted before,contacted before,1515,0.6383

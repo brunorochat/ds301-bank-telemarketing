@@ -1,0 +1,5 @@
+model,nn_minus_model,nn_better_in_runs,runs,wilcoxon_p
+LR,0.0033,18,20,0.000395
+DT,0.015,20,20,1.91e-06
+SVM,0.1032,20,20,1.91e-06
+NN+,0.0036,18,20,0.00021

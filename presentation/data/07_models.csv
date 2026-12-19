@@ -1,0 +1,6 @@
+model,paper_setting,my_setting,chosen_hyperparameter,how_often_chosen
+LR,Logistic regression,LogisticRegression,none,
+DT,CART decision tree (rpart defaults),"DecisionTreeClassifier, min split 20, min leaf 7",ccp_alpha = 0.0001,10 of 20 runs
+SVM,"Gaussian kernel, C = 3, gamma tuned","SVC, RBF kernel, C = 3, same gamma grid",gamma = 2^-0.6 (paper median: 2^-7.8),14 of 20 runs
+NN,"1 hidden layer, 7 averaged networks, H tuned","7 averaged MLPClassifiers, same H grid",H = 2 hidden nodes (paper: 6),15 of 20 runs
+NN+,(my contribution),"NN + feature selection, deeper/wider layers, weight decay","all features, layers (6,), alpha = 10.0",

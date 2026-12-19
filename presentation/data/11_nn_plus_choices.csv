@@ -1,0 +1,9 @@
+choice,option,runs
+Feature set,all,16
+Feature set,no_redundant,3
+Feature set,no_redundant_weak,1
+Hidden layers,"(6,)",13
+Hidden layers,"(12, 6)",5
+Hidden layers,"(24,)",2
+Weight decay (alpha),10.0,12
+Weight decay (alpha),0.0001,8

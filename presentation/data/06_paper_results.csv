@@ -1,0 +1,5 @@
+model,validation_auc,validation_alift,last_year_auc,last_year_alift,paper_reach_calling_top_half
+LR,0.9,0.849,0.715,0.626,
+DT,0.833,0.756,0.757,0.651,
+SVM,0.891,0.844,0.767,0.656,
+NN,0.929,0.878,0.794,0.672,0.79
